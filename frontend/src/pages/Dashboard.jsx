@@ -26,6 +26,7 @@ export default function Dashboard() {
     ],
     'HR Manager': [
       { id: 'overview', label: 'HR Dashboard', icon: LayoutDashboard },
+      { id: 'attendance', label: 'GPS Check-In / Out', icon: MapPin },
       { id: 'employees', label: 'Employee Profiles', icon: Users },
       { id: 'exceptions', label: 'Attendance Exceptions', icon: FileCheck2 },
       { id: 'leave', label: 'Leave Approvals', icon: CalendarOff },
