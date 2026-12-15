@@ -14,7 +14,7 @@ export default function LeaveModule() {
 
   const loadLeaves = async () => {
     try {
-      const res = await api.get('/leave');
+      const res = await api.get('/leaves');
       setLeaves(res.data);
     } catch {
       setError('Failed to load leave requests.');
@@ -30,7 +30,7 @@ export default function LeaveModule() {
     setMessage('');
     setError('');
     try {
-      await api.post('/leave', form);
+      await api.post('/leaves', form);
       setMessage('Leave application submitted.');
       setForm({ leaveType: 'Sick', startDate: '', endDate: '', reason: '' });
       loadLeaves();
@@ -41,7 +41,7 @@ export default function LeaveModule() {
 
   const handleReview = async (leaveId, status) => {
     try {
-      await api.put(`/leave/${leaveId}/review`, { status });
+      await api.put(`/leaves/${leaveId}/review`, { status });
       setMessage(`Leave request ${status.toLowerCase()}.`);
       loadLeaves();
     } catch {
