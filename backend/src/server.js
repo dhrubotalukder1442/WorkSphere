@@ -4,14 +4,16 @@ require('dotenv').config();
 
 const prisma = require('./config/prisma');
 const authRoutes = require('./routes/authRoutes');
+const employeeRoutes = require('./routes/employeeRoutes');
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
 
-// Mount authentication routes
+// Mount API routes
 app.use('/api/auth', authRoutes);
+app.use('/api/employees', employeeRoutes);
 
 // Health check endpoint
 app.get('/api/health', async (req, res) => {
