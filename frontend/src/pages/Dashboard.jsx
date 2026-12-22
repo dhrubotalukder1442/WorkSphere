@@ -157,11 +157,11 @@ export default function Dashboard() {
       { label: 'Absent / Leave', value: statsData?.absentToday ?? 0, icon: UserX, color: 'bg-rose-600 text-white shadow-rose-200', ring: 'border-rose-200', filterKey: 'absent' },
       { label: 'Office Radius', value: `${statsData?.radiusMeters ?? 50}m`, icon: MapPin, color: 'bg-sky-600 text-white shadow-sky-200', ring: 'border-sky-200', goTab: 'gps_settings' },
     ],
-    'HR Manager': [
-      { label: 'Present Today', value: statsData?.presentToday ?? 0, icon: UserCheck, color: 'bg-emerald-600 text-white shadow-emerald-200' },
-      { label: 'Pending Leaves', value: statsData?.pendingLeaves ?? 0, icon: CalendarOff, color: 'bg-amber-500 text-white shadow-amber-200' },
-      { label: 'Total Staff', value: statsData?.totalEmployees ?? 0, icon: Users, color: 'bg-indigo-600 text-white shadow-indigo-200' },
-      { label: 'Absent Today', value: statsData?.absentToday ?? 0, icon: UserX, color: 'bg-rose-600 text-white shadow-rose-200' },
+   'HR Manager': [
+      { label: 'Present Today', value: statsData?.presentToday ?? 0, icon: UserCheck, color: 'bg-emerald-600 text-white shadow-emerald-200', goTab: 'exceptions' },
+      { label: 'Pending Leaves', value: statsData?.pendingLeaves ?? 0, icon: CalendarOff, color: 'bg-amber-500 text-white shadow-amber-200', goTab: 'leave' },
+      { label: 'Total Staff', value: statsData?.totalEmployees ?? 0, icon: Users, color: 'bg-indigo-600 text-white shadow-indigo-200', goTab: 'employees' },
+      { label: 'Absent Today', value: statsData?.absentToday ?? 0, icon: UserX, color: 'bg-rose-600 text-white shadow-rose-200', goTab: 'exceptions' },
     ],
     'Team Leader': [
       { label: 'Active Tasks', value: statsData?.pendingTasks ?? 0, icon: ClipboardList, color: 'bg-indigo-600 text-white shadow-indigo-200' },
@@ -396,7 +396,9 @@ export default function Dashboard() {
         </header>
 
       <main className="p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
-          {activeTab === 'overview' && (
+          {activeTab === 'overview' && role ==='Hr Manager' ?(
+            <HRPanel/>
+          ): activeTab === 'overview' &&(
             <>
               {/* Hero Greeting Banner */}
               <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 shadow-md">
@@ -409,9 +411,23 @@ export default function Dashboard() {
                     <h3 className="text-2xl font-bold tracking-tight">
                       Welcome back, {user?.fullName}
                     </h3>
-                    <p className="text-sm text-slate-300 mt-1">
-                      Live PostgreSQL metrics and GPS-verified attendance overview for {formattedDate}.
-                    </p>
+                    {(role === 'HR Manager' || role === 'Team Leader') && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('attendance')}
+                        className="mt-3 inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 border border-white/15 px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer"
+                      >
+                        <span
+                          className={`w-2 h-2 rounded-full ${
+                            statsData?.myTodayStatus === 'Not Checked In' || !statsData?.myTodayStatus
+                              ? 'bg-rose-400'
+                              : 'bg-emerald-400'
+                          }`}
+                        />
+                        My Attendance Today: {statsData?.myTodayStatus ?? 'Not Checked In'} →
+                      </button>
+                    )}
+                    
                   </div>
                   {role === 'Admin' && (
                     <button
