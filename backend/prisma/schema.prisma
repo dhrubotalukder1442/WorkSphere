@@ -28,6 +28,10 @@ model Employee {
   status       String   @default("Active") @db.VarChar(20)
   createdAt    DateTime @default(now()) @map("created_at")
 
+  teamLeaderId   Int?       @map("team_leader_id")
+  teamLeader     Employee?  @relation("TeamHierarchy", fields: [teamLeaderId], references: [employeeId], onDelete: SetNull)
+  teamMembers    Employee[] @relation("TeamHierarchy")
+  
   role                  Role                     @relation(fields: [roleId], references: [roleId])
   attendances           Attendance[]
   exceptionLogsReceived AttendanceExceptionLog[] @relation("ExceptionEmployee")
