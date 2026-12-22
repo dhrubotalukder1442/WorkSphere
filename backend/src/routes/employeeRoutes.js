@@ -9,6 +9,7 @@ const {
   getOfficeLocation,
   updateOfficeLocation,
   getDashboardStats,
+  getAdminOverviewDetails,
 } = require('../controllers/employeeController');
 
 const router = express.Router();
@@ -17,6 +18,7 @@ const router = express.Router();
 router.use(authenticateToken);
 
 router.get('/stats', getDashboardStats);
+router.get('/admin-overview', authorizeRoles('Admin'), getAdminOverviewDetails);
 router.get('/roles', authorizeRoles('Admin', 'HR Manager'), getRoles);
 router.get('/office-gps', getOfficeLocation);
 router.put('/office-gps', authorizeRoles('Admin'), updateOfficeLocation);

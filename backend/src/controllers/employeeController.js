@@ -209,6 +209,65 @@ async function getDashboardStats(req, res) {
     res.status(500).json({ error: 'Failed to fetch dashboard stats.' });
   }
 }
+// Detailed Admin overview: role-wise counts + Present/Absent/All lists for today
+async function getAdminOverviewDetails(req, res) {
+  try {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const [employees, todayAttendances] = await Promise.all([
+      prisma.employee.findMany({
+        include: {
+          role: true,
+          teamLeader: { select: { employeeId: true, fullName: true } },
+        },
+        orderBy: [{ roleId: 'asc' }, { employeeId: 'asc' }],
+      }),
+      prisma.attendance.findMany({
+        where: { attendanceDate: today },
+      }),
+    ]);
+
+    // Map attendance by employeeId for fast lookup
+    const attendanceMap = new Map();
+    todayAttendances.forEach((att) => attendanceMap.set(att.employeeId, att));
+
+    // Strip passwordHash & attach today's attendance status
+    const enrichedEmployees = employees.map(({ passwordHash, ...emp }) => {
+      const att = attendanceMap.get(emp.employeeId) || null;
+      return {
+        ...emp,
+        todayAttendance: att,
+        todayStatus: att
+          ? att.checkOutTime
+            ? 'Checked Out'
+            : 'Present'
+          : 'Absent',
+      };
+    });
+
+    // Count employees per role
+    const roleCounts = enrichedEmployees.reduce((acc, emp) => {
+      const rName = emp.role?.roleName || 'Unknown';
+      acc[rName] = (acc[rName] || 0) + 1;
+      return acc;
+    }, {});
+
+    const presentEmployees = enrichedEmployees.filter((emp) => emp.todayAttendance !== null);
+    const absentEmployees = enrichedEmployees.filter(
+      (emp) => emp.status === 'Active' && emp.todayAttendance === null
+    );
+
+    res.json({
+      roleCounts,
+      allEmployees: enrichedEmployees,
+      presentEmployees,
+      absentEmployees,
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch admin overview details.' });
+  }
+}
 
 module.exports = {
   getAllEmployees,
@@ -219,4 +278,5 @@ module.exports = {
   getOfficeLocation,
   updateOfficeLocation,
   getDashboardStats,
+  getAdminOverviewDetails,
 };
