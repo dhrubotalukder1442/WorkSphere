@@ -1,7 +1,16 @@
 import { useEffect, useState } from 'react';
-import { CalendarOff, Check, X } from 'lucide-react';
+import { CalendarOff, Check, X, Send, CheckCircle2, AlertCircle } from 'lucide-react';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
+
+const inputClass =
+  'w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50/70 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition';
+
+const statusBadge = {
+  Approved: { pill: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' },
+  Rejected: { pill: 'bg-rose-50 text-rose-700', dot: 'bg-rose-500' },
+  Pending: { pill: 'bg-amber-50 text-amber-700', dot: 'bg-amber-500' },
+};
 
 export default function LeaveModule() {
   const { user } = useAuth();
@@ -49,106 +58,192 @@ export default function LeaveModule() {
     }
   };
 
+  const pendingCount = leaves.filter((l) => l.status === 'Pending').length;
+  const approvedCount = leaves.filter((l) => l.status === 'Approved').length;
+
   return (
     <div className="space-y-6">
-      {message && <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-lg text-sm">{message}</div>}
-      {error && <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg text-sm">{error}</div>}
+      {/* Header Banner */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 shadow-md">
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center">
+              <CalendarOff className="w-6 h-6 text-rose-300" />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold tracking-tight">
+                {isReviewer ? 'Leave Management & Approvals' : 'Apply for Leave'}
+              </h3>
+              <p className="text-xs text-slate-300 mt-0.5">
+                {isReviewer
+                  ? 'Review employee leave requests and submit your own applications.'
+                  : 'Submit time-off requests and track approval status in real time.'}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 text-xs shrink-0">
+            <span className="bg-amber-500/20 text-amber-200 border border-amber-400/30 font-semibold px-3 py-1 rounded-full">
+              {pendingCount} Pending
+            </span>
+            <span className="bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 font-semibold px-3 py-1 rounded-full">
+              {approvedCount} Approved
+            </span>
+          </div>
+        </div>
+        <div className="absolute -right-8 -top-8 w-40 h-40 bg-indigo-500/20 rounded-full blur-2xl" />
+      </div>
+
+      {message && (
+        <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl text-sm font-medium">
+          <CheckCircle2 className="w-4 h-4 shrink-0" /> {message}
+        </div>
+      )}
+      {error && (
+        <div className="flex items-center gap-2 bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-xl text-sm font-medium">
+          <AlertCircle className="w-4 h-4 shrink-0" /> {error}
+        </div>
+      )}
 
       {/* Apply for Leave Form */}
-      <form onSubmit={handleApply} className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-        <h3 className="font-semibold text-slate-800 flex items-center gap-2">
-          <CalendarOff className="w-5 h-5 text-indigo-600" />
-          Apply for Leave
-        </h3>
+      <form onSubmit={handleApply} className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 space-y-5">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <Send className="w-4 h-4" />
+          </div>
+          <div>
+            <h4 className="font-semibold text-slate-900">New Leave Application</h4>
+            <p className="text-xs text-slate-500">Choose leave type, date range, and reason.</p>
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <select
-            value={form.leaveType}
-            onChange={(e) => setForm({ ...form, leaveType: e.target.value })}
-            className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-900"
-          >
-            <option value="Sick">Sick Leave</option>
-            <option value="Casual">Casual Leave</option>
-            <option value="Annual">Annual Leave</option>
-          </select>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-600">Leave Type</label>
+            <select
+              value={form.leaveType}
+              onChange={(e) => setForm({ ...form, leaveType: e.target.value })}
+              className={inputClass}
+            >
+              <option value="Sick">Sick Leave</option>
+              <option value="Casual">Casual Leave</option>
+              <option value="Annual">Annual Leave</option>
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-600">Start Date</label>
+            <input
+              type="date"
+              required
+              value={form.startDate}
+              onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+              className={inputClass}
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-600">End Date</label>
+            <input
+              type="date"
+              required
+              value={form.endDate}
+              onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+              className={inputClass}
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-xs font-semibold text-slate-600">Reason</label>
           <input
-            type="date"
+            type="text"
             required
-            value={form.startDate}
-            onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-            className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-900"
-          />
-          <input
-            type="date"
-            required
-            value={form.endDate}
-            onChange={(e) => setForm({ ...form, endDate: e.target.value })}
-            className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-900"
+            placeholder="Briefly explain your leave request..."
+            value={form.reason}
+            onChange={(e) => setForm({ ...form, reason: e.target.value })}
+            className={inputClass}
           />
         </div>
-        <input
-          type="text"
-          required
-          placeholder="Reason for leave"
-          value={form.reason}
-          onChange={(e) => setForm({ ...form, reason: e.target.value })}
-          className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-900"
-        />
-        <button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-5 py-2 rounded-lg cursor-pointer">
-          Submit Leave Application
+
+        <button
+          type="submit"
+          className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-5 py-2.5 rounded-xl shadow-sm transition cursor-pointer"
+        >
+          <Send className="w-4 h-4" /> Submit Leave Application
         </button>
       </form>
 
       {/* Leave History & Approval Table */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200">
-          <h3 className="font-semibold text-slate-800">Leave Requests & History</h3>
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between">
+          <div>
+            <h4 className="font-semibold text-slate-900">Leave Requests & History</h4>
+            <p className="text-xs text-slate-500">{leaves.length} total request{leaves.length !== 1 ? 's' : ''}</p>
+          </div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+            <thead className="bg-slate-50/80 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-100">
               <tr>
-                <th className="px-6 py-3 font-medium">Employee</th>
-                <th className="px-6 py-3 font-medium">Type</th>
-                <th className="px-6 py-3 font-medium">Dates</th>
-                <th className="px-6 py-3 font-medium">Reason</th>
-                <th className="px-6 py-3 font-medium">Status</th>
-                {isReviewer && <th className="px-6 py-3 font-medium text-right">Review</th>}
+                <th className="px-6 py-3 font-semibold">Employee</th>
+                <th className="px-5 py-3 font-semibold">Type</th>
+                <th className="px-5 py-3 font-semibold">Dates</th>
+                <th className="px-5 py-3 font-semibold">Reason</th>
+                <th className="px-5 py-3 font-semibold">Status</th>
+                {isReviewer && <th className="px-6 py-3 font-semibold text-right">Review</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {leaves.map((lv) => (
-                <tr key={lv.leaveId}>
-                  <td className="px-6 py-3 font-medium text-slate-800">{lv.employee?.fullName}</td>
-                  <td className="px-6 py-3 text-slate-600">{lv.leaveType}</td>
-                  <td className="px-6 py-3 text-slate-600">
-                    {new Date(lv.startDate).toLocaleDateString()} - {new Date(lv.endDate).toLocaleDateString()}
-                  </td>
-                  <td className="px-6 py-3 text-slate-600">{lv.reason}</td>
-                  <td className="px-6 py-3">
-                    <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${
-                      lv.status === 'Approved' ? 'bg-emerald-50 text-emerald-700' :
-                      lv.status === 'Rejected' ? 'bg-rose-50 text-rose-700' :
-                      'bg-amber-50 text-amber-700'
-                    }`}>
-                      {lv.status}
-                    </span>
-                  </td>
-                  {isReviewer && (
-                    <td className="px-6 py-3 text-right space-x-2">
-                      {lv.status === 'Pending' && (
-                        <>
-                          <button onClick={() => handleReview(lv.leaveId, 'Approved')} className="p-1.5 bg-emerald-100 text-emerald-700 rounded hover:bg-emerald-200 cursor-pointer" title="Approve">
-                            <Check className="w-4 h-4" />
-                          </button>
-                          <button onClick={() => handleReview(lv.leaveId, 'Rejected')} className="p-1.5 bg-rose-100 text-rose-700 rounded hover:bg-rose-200 cursor-pointer" title="Reject">
-                            <X className="w-4 h-4" />
-                          </button>
-                        </>
-                      )}
+              {leaves.map((lv) => {
+                const st = statusBadge[lv.status] || statusBadge.Pending;
+                return (
+                  <tr key={lv.leaveId} className="hover:bg-indigo-50/30 transition-colors">
+                    <td className="px-6 py-3.5 font-semibold text-slate-900">{lv.employee?.fullName}</td>
+                    <td className="px-5 py-3.5">
+                      <span className="text-xs font-medium bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full">
+                        {lv.leaveType}
+                      </span>
                     </td>
-                  )}
+                    <td className="px-5 py-3.5 text-slate-600 text-xs tabular-nums">
+                      {new Date(lv.startDate).toLocaleDateString()} – {new Date(lv.endDate).toLocaleDateString()}
+                    </td>
+                    <td className="px-5 py-3.5 text-slate-600 text-xs max-w-xs">{lv.reason}</td>
+                    <td className="px-5 py-3.5">
+                      <span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ${st.pill}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${st.dot}`} />
+                        {lv.status}
+                      </span>
+                    </td>
+                    {isReviewer && (
+                      <td className="px-6 py-3.5 text-right">
+                        {lv.status === 'Pending' ? (
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              onClick={() => handleReview(lv.leaveId, 'Approved')}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold rounded-lg hover:bg-emerald-100 transition cursor-pointer"
+                            >
+                              <Check className="w-3.5 h-3.5" /> Approve
+                            </button>
+                            <button
+                              onClick={() => handleReview(lv.leaveId, 'Rejected')}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold rounded-lg hover:bg-rose-100 transition cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" /> Reject
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-400">Reviewed</span>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+              {leaves.length === 0 && (
+                <tr>
+                  <td colSpan={isReviewer ? 6 : 5} className="px-6 py-10 text-center text-slate-500 text-sm">
+                    No leave requests found.
+                  </td>
                 </tr>
-              ))}
+              )}
             </tbody>
           </table>
         </div>
