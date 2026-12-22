@@ -163,11 +163,11 @@ export default function Dashboard() {
       { label: 'Total Staff', value: statsData?.totalEmployees ?? 0, icon: Users, color: 'bg-indigo-600 text-white shadow-indigo-200', goTab: 'employees' },
       { label: 'Absent Today', value: statsData?.absentToday ?? 0, icon: UserX, color: 'bg-rose-600 text-white shadow-rose-200', goTab: 'exceptions' },
     ],
-    'Team Leader': [
-      { label: 'Active Tasks', value: statsData?.pendingTasks ?? 0, icon: ClipboardList, color: 'bg-indigo-600 text-white shadow-indigo-200' },
-      { label: 'Completed Tasks', value: statsData?.completedTasks ?? 0, icon: CheckCircle2, color: 'bg-emerald-600 text-white shadow-emerald-200' },
-      { label: 'Pending Leaves', value: statsData?.pendingLeaves ?? 0, icon: CalendarOff, color: 'bg-amber-500 text-white shadow-amber-200' },
-      { label: 'Present Today', value: statsData?.presentToday ?? 0, icon: UserCheck, color: 'bg-sky-600 text-white shadow-sky-200' },
+   'Team Leader': [
+      { label: 'Active Tasks', value: statsData?.pendingTasks ?? 0, icon: ClipboardList, color: 'bg-indigo-600 text-white shadow-indigo-200', goTab: 'tasks' },
+      { label: 'Completed Tasks', value: statsData?.completedTasks ?? 0, icon: CheckCircle2, color: 'bg-emerald-600 text-white shadow-emerald-200', goTab: 'tasks' },
+      { label: 'Pending Leaves', value: statsData?.pendingLeaves ?? 0, icon: CalendarOff, color: 'bg-amber-500 text-white shadow-amber-200', goTab: 'leave' },
+      { label: 'Present Today', value: statsData?.presentToday ?? 0, icon: UserCheck, color: 'bg-sky-600 text-white shadow-sky-200', goTab: 'reports' },
     ],
     Employee: [
       { label: 'Today Status', value: statsData?.myTodayStatus ?? 'Not Checked In', icon: Clock, color: 'bg-amber-500 text-white shadow-amber-200' },
