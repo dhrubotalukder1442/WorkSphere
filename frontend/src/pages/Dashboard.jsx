@@ -11,7 +11,7 @@ import {
   Building2, LayoutDashboard, Users, MapPin, CalendarOff,
   ClipboardList, Bell, LogOut, UserCheck, UserX, Clock,
   CheckCircle2, FileCheck2, Sliders, BarChart3, Trash2, Power, X,
-  Search, ChevronRight, Sparkles,Search, ChevronRight, Sparkles, Menu,
+  Search, ChevronRight, Sparkles, Menu,
 } from 'lucide-react';
 
 // Helper: extract up to 2 uppercase initials from full name
@@ -96,6 +96,9 @@ export default function Dashboard() {
   };
 
   useEffect(() => {
+    if (window.location.hash) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
     loadDashboardData();
   }, [activeTab]);
 
@@ -326,9 +329,8 @@ export default function Dashboard() {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 bg-white/90 backdrop-blur border-b border-slate-200 px-6 flex items-center justify-between sticky top-0 z-30">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+       <header className="h-16 bg-white/90 backdrop-blur border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
@@ -338,10 +340,6 @@ export default function Dashboard() {
               <Menu className="w-5 h-5" />
             </button>
             <h2 className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight truncate">
-              {navItems.find((n) => n.id === activeTab)?.label || 'Dashboard'}
-            </h2>
-          </div>
-            <h2 className="text-lg font-semibold text-slate-900 tracking-tight">
               {navItems.find((n) => n.id === activeTab)?.label || 'Dashboard'}
             </h2>
           </div>
@@ -631,29 +629,35 @@ export default function Dashboard() {
                                     )}
                                   </td>
                                   <td className="px-6 py-3.5 text-right">
-                                    <div className="inline-flex items-center gap-2">
-                                      <button
-                                        type="button"
-                                        onClick={() => handleAdminToggleStatus(emp)}
-                                        title={emp.status === 'Active' ? 'Set Inactive' : 'Set Active'}
-                                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition cursor-pointer ${
-                                          emp.status === 'Active'
-                                            ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
-                                            : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                                        }`}
-                                      >
-                                        <Power className="w-3.5 h-3.5" />
-                                        {emp.status === 'Active' ? 'Deactivate' : 'Activate'}
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleAdminDelete(emp)}
-                                        title="Delete Employee"
-                                        className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 p-1.5 rounded-lg transition cursor-pointer"
-                                      >
-                                        <Trash2 className="w-4 h-4" />
-                                      </button>
-                                    </div>
+                                    {emp.employeeId !== user?.employeeId ? (
+                                      <div className="inline-flex items-center gap-2">
+                                        <button
+                                          type="button"
+                                          onClick={() => handleAdminToggleStatus(emp)}
+                                          title={emp.status === 'Active' ? 'Set Inactive' : 'Set Active'}
+                                          className={`px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition cursor-pointer ${
+                                            emp.status === 'Active'
+                                              ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                                              : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                          }`}
+                                        >
+                                          <Power className="w-3.5 h-3.5" />
+                                          {emp.status === 'Active' ? 'Deactivate' : 'Activate'}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleAdminDelete(emp)}
+                                          title="Delete Employee"
+                                          className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 p-1.5 rounded-lg transition cursor-pointer"
+                                        >
+                                          <Trash2 className="w-4 h-4" />
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <span className="text-xs font-semibold text-slate-400 bg-slate-100 px-2.5 py-1 rounded-full">
+                                        You
+                                      </span>
+                                    )}
                                   </td>
                                 </tr>
                               );
