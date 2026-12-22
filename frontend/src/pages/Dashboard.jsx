@@ -169,10 +169,10 @@ export default function Dashboard() {
       { label: 'Pending Leaves', value: statsData?.pendingLeaves ?? 0, icon: CalendarOff, color: 'bg-amber-500 text-white shadow-amber-200', goTab: 'leave' },
       { label: 'Present Today', value: statsData?.presentToday ?? 0, icon: UserCheck, color: 'bg-sky-600 text-white shadow-sky-200', goTab: 'reports' },
     ],
-    Employee: [
-      { label: 'Today Status', value: statsData?.myTodayStatus ?? 'Not Checked In', icon: Clock, color: 'bg-amber-500 text-white shadow-amber-200' },
-      { label: 'My Pending Tasks', value: statsData?.myPendingTasks ?? 0, icon: ClipboardList, color: 'bg-indigo-600 text-white shadow-indigo-200' },
-      { label: 'Completed Tasks', value: statsData?.myCompletedTasks ?? 0, icon: CheckCircle2, color: 'bg-emerald-600 text-white shadow-emerald-200' },
+   Employee: [
+      { label: 'Today Status', value: statsData?.myTodayStatus ?? 'Not Checked In', icon: Clock, color: 'bg-amber-500 text-white shadow-amber-200', goTab: 'attendance' },
+      { label: 'My Pending Tasks', value: statsData?.myPendingTasks ?? 0, icon: ClipboardList, color: 'bg-indigo-600 text-white shadow-indigo-200', goTab: 'tasks' },
+      { label: 'Completed Tasks', value: statsData?.myCompletedTasks ?? 0, icon: CheckCircle2, color: 'bg-emerald-600 text-white shadow-emerald-200', goTab: 'tasks' },
       { label: 'Unread Alerts', value: unreadCount, icon: Bell, color: 'bg-sky-600 text-white shadow-sky-200' },
     ],
   };
