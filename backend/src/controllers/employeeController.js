@@ -6,7 +6,7 @@ const prisma = require('../config/prisma');
 async function getAllEmployees(req, res) {
   try {
     const whereClause =
-      req.user.role === 'Team Leader'
+      req.user.roleName === 'Team Leader'
         ? { teamLeaderId: req.user.employeeId }
         : {};
 

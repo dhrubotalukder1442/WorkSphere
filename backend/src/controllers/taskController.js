@@ -10,6 +10,22 @@ async function createTask(req, res) {
       return res.status(400).json({ error: 'Assignee, title, and due date are required.' });
     }
 
+    // Verify assignee exists and belongs to this Team Leader (if requester is a Team Leader)
+    const assignee = await prisma.employee.findUnique({
+      where: { employeeId: Number(assignedTo) },
+      select: { employeeId: true, fullName: true, teamLeaderId: true },
+    });
+
+    if (!assignee) {
+      return res.status(404).json({ error: 'Assigned employee not found.' });
+    }
+
+    if (req.user.roleName === 'Team Leader' && assignee.teamLeaderId !== createdBy) {
+      return res.status(403).json({
+        error: `You can only assign tasks to employees in your team. ${assignee.fullName} is not assigned under you.`,
+      });
+    }
+
     const task = await prisma.task.create({
       data: {
         assignedTo: Number(assignedTo),
@@ -41,12 +57,25 @@ async function createTask(req, res) {
   }
 }
 
-// Get tasks (Employees see assigned tasks; Team Leader/Admin/HR see all)
+// Get tasks scoped by role (Admin/HR: all; Team Leader: own team; Employee: own tasks)
 async function getTasks(req, res) {
   try {
-    const isManager = ['Admin', 'HR Manager', 'Team Leader'].includes(req.user.roleName);
+    const role = req.user.roleName;
+    let whereClause = { assignedTo: req.user.employeeId };
+
+    if (role === 'Admin' || role === 'HR Manager') {
+      whereClause = {};
+    } else if (role === 'Team Leader') {
+      whereClause = {
+        OR: [
+          { createdBy: req.user.employeeId },
+          { assignee: { teamLeaderId: req.user.employeeId } },
+        ],
+      };
+    }
+
     const tasks = await prisma.task.findMany({
-      where: isManager ? {} : { assignedTo: req.user.employeeId },
+      where: whereClause,
       include: {
         assignee: { select: { fullName: true, department: true } },
         creator: { select: { fullName: true } },
@@ -69,6 +98,25 @@ async function updateTaskStatus(req, res) {
 
     if (!allowedStatuses.includes(status)) {
       return res.status(400).json({ error: 'Invalid task status.' });
+    }
+
+    const existingTask = await prisma.task.findUnique({
+      where: { taskId },
+      include: { assignee: { select: { teamLeaderId: true } } },
+    });
+
+    if (!existingTask) {
+      return res.status(404).json({ error: 'Task not found.' });
+    }
+
+    if (
+      req.user.roleName === 'Team Leader' &&
+      existingTask.assignee.teamLeaderId !== req.user.employeeId &&
+      existingTask.createdBy !== req.user.employeeId
+    ) {
+      return res.status(403).json({
+        error: 'You can only review tasks belonging to your team members.',
+      });
     }
 
     const updated = await prisma.task.update({
