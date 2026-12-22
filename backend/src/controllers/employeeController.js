@@ -1,11 +1,23 @@
 const bcrypt = require('bcryptjs');
 const prisma = require('../config/prisma');
 
-// Get all employees with their role details (Admin, HR Manager, Team Leader)
+// Get employees with role & teamLeader details
+// Team Leaders only see employees assigned under them
 async function getAllEmployees(req, res) {
   try {
+    const whereClause =
+      req.user.role === 'Team Leader'
+        ? { teamLeaderId: req.user.employeeId }
+        : {};
+
     const employees = await prisma.employee.findMany({
-      include: { role: true },
+      where: whereClause,
+      include: {
+        role: true,
+        teamLeader: {
+          select: { employeeId: true, fullName: true },
+        },
+      },
       orderBy: { employeeId: 'asc' },
     });
 
@@ -20,7 +32,7 @@ async function getAllEmployees(req, res) {
 // Create a new employee account (Admin only)
 async function createEmployee(req, res) {
   try {
-    const { fullName, email, password, department, designation, roleId } = req.body;
+    const { fullName, email, password, department, designation, roleId, teamLeaderId } = req.body;
 
     if (!fullName || !email || !password || !department || !designation || !roleId) {
       return res.status(400).json({ error: 'All fields are required.' });
@@ -41,9 +53,13 @@ async function createEmployee(req, res) {
         department,
         designation,
         roleId: Number(roleId),
+        teamLeaderId: teamLeaderId ? Number(teamLeaderId) : null,
         status: 'Active',
       },
-      include: { role: true },
+      include: {
+        role: true,
+        teamLeader: { select: { employeeId: true, fullName: true } },
+      },
     });
 
     const { passwordHash: _, ...safeEmployee } = newEmployee;
@@ -53,11 +69,16 @@ async function createEmployee(req, res) {
   }
 }
 
-// Update employee profile, role, department, or status (Admin & HR Manager)
+// Update employee profile, role, department, teamLeader, or status (Admin & HR Manager)
 async function updateEmployee(req, res) {
   try {
     const employeeId = Number(req.params.id);
-    const { fullName, department, designation, roleId, status } = req.body;
+    const { fullName, department, designation, roleId, status, teamLeaderId } = req.body;
+
+    // Prevent assigning an employee as their own team leader
+    if (teamLeaderId && Number(teamLeaderId) === employeeId) {
+      return res.status(400).json({ error: 'An employee cannot be their own team leader.' });
+    }
 
     const updated = await prisma.employee.update({
       where: { employeeId },
@@ -67,8 +88,17 @@ async function updateEmployee(req, res) {
         designation,
         roleId: roleId ? Number(roleId) : undefined,
         status,
+        teamLeaderId:
+          teamLeaderId === '' || teamLeaderId === null
+            ? null
+            : teamLeaderId
+            ? Number(teamLeaderId)
+            : undefined,
       },
-      include: { role: true },
+      include: {
+        role: true,
+        teamLeader: { select: { employeeId: true, fullName: true } },
+      },
     });
 
     const { passwordHash: _, ...safeEmployee } = updated;
