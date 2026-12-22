@@ -226,6 +226,7 @@ async function getExceptionLogs(req, res) {
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch exception audit logs.' });
   }
+}
   // Manually mark attendance for an absent employee with mandatory audit reason (Admin & HR Manager)
 async function markManualAttendance(req, res) {
   try {
@@ -299,7 +300,7 @@ async function markManualAttendance(req, res) {
     res.status(500).json({ error: 'Failed to mark manual attendance.' });
   }
 }
-}
+
 
 module.exports = {
   checkIn,
