@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 export default function AdminPanel({ showGpsOnly = false }) {
   const { user } = useAuth();
   const isAdmin = user?.roleName === 'Admin';
+  const canAssignTeam = user?.roleName === 'Admin' || user?.roleName === 'HR Manager';
 
   const [employees, setEmployees] = useState([]);
   const [roles, setRoles] = useState([]);
@@ -17,6 +18,7 @@ export default function AdminPanel({ showGpsOnly = false }) {
     department: '',
     designation: '',
     roleId: '',
+    teamLeaderId: '',
   });
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -43,13 +45,19 @@ export default function AdminPanel({ showGpsOnly = false }) {
     loadData();
   }, []);
 
+  // Filter employees who have the Team Leader role for dropdown options
+  const teamLeaders = employees.filter((e) => e.role?.roleName === 'Team Leader');
+
   // Create a new employee in PostgreSQL
   const handleCreateEmployee = async (e) => {
     e.preventDefault();
     setMessage('');
     setError('');
     try {
-      await api.post('/employees', form);
+      await api.post('/employees', {
+        ...form,
+        teamLeaderId: form.teamLeaderId || null,
+      });
       setMessage('Employee added successfully.');
       setForm({
         fullName: '',
@@ -58,10 +66,26 @@ export default function AdminPanel({ showGpsOnly = false }) {
         department: '',
         designation: '',
         roleId: roles[roles.length - 1]?.roleId || '',
+        teamLeaderId: '',
       });
       loadData();
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to create employee.');
+    }
+  };
+
+  // Assign or change an existing employee's Team Leader directly from the table
+  const handleTeamLeaderChange = async (employeeId, newTeamLeaderId) => {
+    setMessage('');
+    setError('');
+    try {
+      await api.put(`/employees/${employeeId}`, {
+        teamLeaderId: newTeamLeaderId === '' ? null : Number(newTeamLeaderId),
+      });
+      setMessage('Team Leader assignment updated.');
+      loadData();
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to assign Team Leader.');
     }
   };
 
@@ -239,6 +263,18 @@ export default function AdminPanel({ showGpsOnly = false }) {
                 <option key={r.roleId} value={r.roleId}>{r.roleName}</option>
               ))}
             </select>
+            <select
+              value={form.teamLeaderId}
+              onChange={(e) => setForm({ ...form, teamLeaderId: e.target.value })}
+              className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-900"
+            >
+              <option value="">No Team Leader (Optional)</option>
+              {teamLeaders.map((tl) => (
+                <option key={tl.employeeId} value={tl.employeeId}>
+                  Team Leader: {tl.fullName}
+                </option>
+              ))}
+            </select>
           </div>
           <button
             type="submit"
@@ -263,6 +299,7 @@ export default function AdminPanel({ showGpsOnly = false }) {
                   <th className="px-6 py-3 font-medium">Email</th>
                   <th className="px-6 py-3 font-medium">Department</th>
                   <th className="px-6 py-3 font-medium">Role</th>
+                  <th className="px-6 py-3 font-medium">Team Leader</th>
                   <th className="px-6 py-3 font-medium">Status</th>
                   {isAdmin && <th className="px-6 py-3 font-medium text-right">Action</th>}
                 </tr>
@@ -277,6 +314,26 @@ export default function AdminPanel({ showGpsOnly = false }) {
                       <span className="text-xs font-medium bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-full">
                         {emp.role?.roleName}
                       </span>
+                    </td>
+                    <td className="px-6 py-3">
+                      {emp.role?.roleName === 'Employee' && canAssignTeam ? (
+                        <select
+                          value={emp.teamLeaderId || ''}
+                          onChange={(e) => handleTeamLeaderChange(emp.employeeId, e.target.value)}
+                          className="px-2 py-1 border border-slate-300 rounded-md text-xs bg-white text-slate-800"
+                        >
+                          <option value="">Unassigned</option>
+                          {teamLeaders.map((tl) => (
+                            <option key={tl.employeeId} value={tl.employeeId}>
+                              {tl.fullName}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="text-xs text-slate-500">
+                          {emp.teamLeader?.fullName || '—'}
+                        </span>
+                      )}
                     </td>
                     <td className="px-6 py-3">
                       <span className="text-xs font-medium bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full">
