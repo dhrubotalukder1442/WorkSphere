@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   FileCheck2, Edit3, ShieldAlert, CheckCircle2, AlertCircle,
-  UserCheck, UserX, CalendarOff, Check, X, ChevronRight,
+  UserCheck, UserX, CalendarOff, Check, X, ChevronRight, UserPlus,
 } from 'lucide-react';
 import api from '../api/axios';
 
@@ -15,7 +15,10 @@ export default function HRPanel() {
   const [leaves, setLeaves] = useState([]);
 
   const [activeView, setActiveView] = useState('present'); // 'present' | 'absent' | 'leaves' | 'exceptions'
+  const [formMode, setFormMode] = useState('correct'); // 'correct' | 'manual'
   const [selectedId, setSelectedId] = useState('');
+  const [manualEmployeeId, setManualEmployeeId] = useState('');
+  const [manualDate, setManualDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [checkInTime, setCheckInTime] = useState('');
   const [checkOutTime, setCheckOutTime] = useState('');
   const [reason, setReason] = useState('');
@@ -56,9 +59,20 @@ export default function HRPanel() {
   );
   const pendingLeaves = leaves.filter((l) => l.status === 'Pending');
 
-  // Quick-select an attendance record for manual correction
+  // Quick-select an existing attendance record for manual correction
   const handleQuickCorrect = (attendanceId) => {
+    setFormMode('correct');
     setSelectedId(String(attendanceId));
+    setMessage('');
+    setError('');
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  // Quick-select an absent employee to mark manual attendance
+  const handleQuickMarkAbsent = (employeeId) => {
+    setFormMode('manual');
+    setManualEmployeeId(String(employeeId));
+    setManualDate(new Date().toISOString().split('T')[0]);
     setMessage('');
     setError('');
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -77,25 +91,37 @@ export default function HRPanel() {
     }
   };
 
-  // Submit auditable manual attendance correction
-  const handleCorrect = async (e) => {
+  // Submit either manual correction (existing row) OR manual attendance (absent employee)
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setMessage('');
     setError('');
     try {
-      await api.put(`/attendance/${selectedId}/correct`, {
-        checkInTime: checkInTime || undefined,
-        checkOutTime: checkOutTime || undefined,
-        reason,
-      });
-      setMessage('Attendance corrected and audit log saved.');
-      setSelectedId('');
+      if (formMode === 'correct') {
+        await api.put(`/attendance/${selectedId}/correct`, {
+          checkInTime: checkInTime || undefined,
+          checkOutTime: checkOutTime || undefined,
+          reason,
+        });
+        setMessage('Attendance corrected and audit log saved.');
+        setSelectedId('');
+      } else {
+        await api.post('/attendance/manual', {
+          employeeId: Number(manualEmployeeId),
+          attendanceDate: manualDate,
+          checkInTime: checkInTime || undefined,
+          checkOutTime: checkOutTime || undefined,
+          reason,
+        });
+        setMessage('Manual attendance recorded and audit log saved.');
+        setManualEmployeeId('');
+      }
       setCheckInTime('');
       setCheckOutTime('');
       setReason('');
       loadHRData();
     } catch (err) {
-      setError(err.response?.data?.error || 'Failed to save correction.');
+      setError(err.response?.data?.error || 'Failed to save attendance record.');
     }
   };
 
@@ -122,7 +148,7 @@ export default function HRPanel() {
               Attendance Exceptions & Approvals
             </h3>
             <p className="text-xs text-slate-300 mt-0.5">
-              Click any card below to inspect live details, approve leaves, or log auditable corrections.
+              Click any card below to inspect live details, mark absent employees, or log auditable corrections.
             </p>
           </div>
         </div>
@@ -236,7 +262,8 @@ export default function HRPanel() {
                   <th className="px-6 py-3 font-semibold">Employee</th>
                   <th className="px-5 py-3 font-semibold">Department</th>
                   <th className="px-5 py-3 font-semibold">Role</th>
-                  <th className="px-6 py-3 font-semibold text-right">Status</th>
+                  <th className="px-5 py-3 font-semibold">Status</th>
+                  <th className="px-6 py-3 font-semibold text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -248,15 +275,24 @@ export default function HRPanel() {
                     </td>
                     <td className="px-5 py-3.5 text-xs text-slate-700">{emp.department}</td>
                     <td className="px-5 py-3.5 text-xs font-medium text-indigo-700">{emp.role?.roleName}</td>
-                    <td className="px-6 py-3.5 text-right">
+                    <td className="px-5 py-3.5">
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700">
                         <span className="w-1.5 h-1.5 rounded-full bg-rose-500" /> Absent
                       </span>
                     </td>
+                    <td className="px-6 py-3.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => handleQuickMarkAbsent(emp.employeeId)}
+                        className="inline-flex items-center gap-1 text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1.5 rounded-lg hover:bg-emerald-100 cursor-pointer"
+                      >
+                        <UserPlus className="w-3.5 h-3.5" /> Mark Present
+                      </button>
+                    </td>
                   </tr>
                 ))}
                 {absentEmployees.length === 0 && (
-                  <tr><td colSpan={4} className="px-6 py-8 text-center text-slate-500 text-sm">Everyone is present today!</td></tr>
+                  <tr><td colSpan={5} className="px-6 py-8 text-center text-slate-500 text-sm">Everyone is present today!</td></tr>
                 )}
               </tbody>
             </table>
@@ -343,37 +379,97 @@ export default function HRPanel() {
         </div>
       </div>
 
-      {/* Manual Correction Form */}
-      <form ref={formRef} onSubmit={handleCorrect} className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 space-y-5">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
-            <Edit3 className="w-4 h-4" />
+      {/* Dual-Mode Form: Correct Existing Record OR Mark Absent Employee */}
+      <form ref={formRef} onSubmit={handleSubmit} className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              {formMode === 'correct' ? <Edit3 className="w-4 h-4" /> : <UserPlus className="w-4 h-4" />}
+            </div>
+            <div>
+              <h4 className="font-semibold text-slate-900">
+                {formMode === 'correct' ? 'Manual Attendance Correction' : 'Mark Absent Employee Present'}
+              </h4>
+              <p className="text-xs text-slate-500">
+                {formMode === 'correct'
+                  ? 'Modify an existing check-in/out time with a mandatory audit reason.'
+                  : 'Create a new attendance record for an employee who missed GPS check-in.'}
+              </p>
+            </div>
           </div>
-          <div>
-            <h4 className="font-semibold text-slate-900">Manual Attendance Correction</h4>
-            <p className="text-xs text-slate-500">Select a record (or click &quot;Correct&quot; above), enter revised time(s), and add an audit reason.</p>
+
+          {/* Mode Toggle */}
+          <div className="inline-flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setFormMode('correct')}
+              className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${formMode === 'correct' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+            >
+              Correct Existing
+            </button>
+            <button
+              type="button"
+              onClick={() => setFormMode('manual')}
+              className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${formMode === 'manual' ? 'bg-white text-emerald-600 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+            >
+              Mark Absent
+            </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {formMode === 'correct' ? (
+            <div className="space-y-1 lg:col-span-2">
+              <label className="text-xs font-semibold text-slate-600">Attendance Record</label>
+              <select
+                required
+                value={selectedId}
+                onChange={(e) => setSelectedId(e.target.value)}
+                className={inputClass}
+              >
+                <option value="">Select Attendance Record</option>
+                {records.map((r) => (
+                  <option key={r.attendanceId} value={r.attendanceId}>
+                    {r.employee?.fullName} — {new Date(r.attendanceDate).toLocaleDateString()} ({r.status})
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <>
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-600">Employee</label>
+                <select
+                  required
+                  value={manualEmployeeId}
+                  onChange={(e) => setManualEmployeeId(e.target.value)}
+                  className={inputClass}
+                >
+                  <option value="">Select Employee</option>
+                  {employees.filter((e) => e.status === 'Active').map((emp) => (
+                    <option key={emp.employeeId} value={emp.employeeId}>
+                      {emp.fullName} ({emp.role?.roleName})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-600">Attendance Date</label>
+                <input
+                  type="date"
+                  required
+                  value={manualDate}
+                  onChange={(e) => setManualDate(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+            </>
+          )}
+
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-600">Attendance Record</label>
-            <select
-              required
-              value={selectedId}
-              onChange={(e) => setSelectedId(e.target.value)}
-              className={inputClass}
-            >
-              <option value="">Select Attendance Record</option>
-              {records.map((r) => (
-                <option key={r.attendanceId} value={r.attendanceId}>
-                  {r.employee?.fullName} — {new Date(r.attendanceDate).toLocaleDateString()} ({r.status})
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-600">New Check-In Time</label>
+            <label className="text-xs font-semibold text-slate-600">
+              {formMode === 'correct' ? 'New Check-In Time' : 'Check-In Time (Optional)'}
+            </label>
             <input
               type="datetime-local"
               value={checkInTime}
@@ -382,7 +478,9 @@ export default function HRPanel() {
             />
           </div>
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-600">New Check-Out Time</label>
+            <label className="text-xs font-semibold text-slate-600">
+              {formMode === 'correct' ? 'New Check-Out Time' : 'Check-Out Time (Optional)'}
+            </label>
             <input
               type="datetime-local"
               value={checkOutTime}
@@ -397,7 +495,7 @@ export default function HRPanel() {
           <input
             type="text"
             required
-            placeholder="e.g., GPS signal failed at entrance gate"
+            placeholder="e.g., Employee phone battery died; confirmed present by manager"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             className={inputClass}
@@ -406,9 +504,12 @@ export default function HRPanel() {
 
         <button
           type="submit"
-          className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-5 py-2.5 rounded-xl shadow-sm transition cursor-pointer"
+          className={`inline-flex items-center gap-2 text-white text-sm font-semibold px-5 py-2.5 rounded-xl shadow-sm transition cursor-pointer ${
+            formMode === 'correct' ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-emerald-600 hover:bg-emerald-700'
+          }`}
         >
-          <Edit3 className="w-4 h-4" /> Save Correction & Audit Log
+          {formMode === 'correct' ? <Edit3 className="w-4 h-4" /> : <UserPlus className="w-4 h-4" />}
+          {formMode === 'correct' ? 'Save Correction & Audit Log' : 'Mark Present & Audit Log'}
         </button>
       </form>
     </div>
