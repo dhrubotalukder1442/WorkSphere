@@ -226,6 +226,79 @@ async function getExceptionLogs(req, res) {
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch exception audit logs.' });
   }
+  // Manually mark attendance for an absent employee with mandatory audit reason (Admin & HR Manager)
+async function markManualAttendance(req, res) {
+  try {
+    const { employeeId, attendanceDate, checkInTime, checkOutTime, reason } = req.body;
+    const editorId = req.user.employeeId;
+
+    if (!employeeId || !reason || !reason.trim()) {
+      return res.status(400).json({ error: 'Employee and audit reason are required.' });
+    }
+
+    const targetDate = attendanceDate ? new Date(attendanceDate) : getTodayDate();
+    targetDate.setHours(0, 0, 0, 0);
+
+    // Prevent duplicate record for the same day
+    const existing = await prisma.attendance.findFirst({
+      where: { employeeId: Number(employeeId), attendanceDate: targetDate },
+    });
+    if (existing) {
+      return res.status(409).json({
+        error: 'Attendance record already exists for this employee on that date. Use Correction instead.',
+      });
+    }
+
+    const office = await prisma.officeLocation.findFirst();
+    if (!office) {
+      return res.status(404).json({ error: 'Office GPS location is not configured.' });
+    }
+
+    const newIn = checkInTime ? new Date(checkInTime) : new Date();
+    const newOut = checkOutTime ? new Date(checkOutTime) : null;
+    const workedHours =
+      newIn && newOut
+        ? Math.round(((newOut - newIn) / (1000 * 60 * 60)) * 100) / 100
+        : 0;
+
+    // Atomically create attendance record and permanent audit log
+    const created = await prisma.$transaction(async (tx) => {
+      const att = await tx.attendance.create({
+        data: {
+          employeeId: Number(employeeId),
+          locationId: office.locationId,
+          attendanceDate: targetDate,
+          checkInTime: newIn,
+          checkOutTime: newOut,
+          checkInLatitude: office.latitude,
+          checkInLongitude: office.longitude,
+          workedHours,
+          status: 'Corrected',
+        },
+      });
+
+      await tx.attendanceExceptionLog.create({
+        data: {
+          attendanceId: att.attendanceId,
+          employeeId: Number(employeeId),
+          editorId,
+          oldTime: 'Absent (No Record)',
+          newTime: `${newIn.toISOString()} -> ${newOut ? newOut.toISOString() : 'None'}`,
+          reason: reason.trim(),
+        },
+      });
+
+      return att;
+    });
+
+    res.status(201).json({
+      message: 'Manual attendance recorded and audit log saved.',
+      record: created,
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to mark manual attendance.' });
+  }
+}
 }
 
 module.exports = {
@@ -235,4 +308,5 @@ module.exports = {
   getAllAttendance,
   correctAttendance,
   getExceptionLogs,
+  markManualAttendance,
 };
