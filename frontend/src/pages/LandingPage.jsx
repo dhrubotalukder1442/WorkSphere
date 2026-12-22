@@ -206,7 +206,7 @@ export default function LandingPage({ onSignIn }) {
           <div className="text-center max-w-2xl mx-auto mb-14">
             <p className="text-xs font-bold uppercase tracking-wider text-indigo-600">Role-Based Access</p>
             <h2 className="text-3xl font-bold tracking-tight text-slate-900 mt-2">
-              One dashboard, tailored to four roles
+              One Dashboard, Tailored to Four Roles
             </h2>
           </div>
 
