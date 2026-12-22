@@ -1,7 +1,26 @@
 import { useEffect, useState } from 'react';
-import { ClipboardList, PlusCircle } from 'lucide-react';
+import {
+  ClipboardList, PlusCircle, CheckCircle2, AlertCircle, Play, Check, RotateCcw,
+} from 'lucide-react';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
+
+const inputClass =
+  'w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50/70 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition';
+
+const priorityBadge = {
+  High: 'bg-rose-50 text-rose-700 border-rose-200',
+  Medium: 'bg-amber-50 text-amber-700 border-amber-200',
+  Low: 'bg-slate-100 text-slate-600 border-slate-200',
+};
+
+const statusBadge = {
+  Pending: { pill: 'bg-slate-100 text-slate-700', dot: 'bg-slate-500' },
+  'In Progress': { pill: 'bg-amber-50 text-amber-700', dot: 'bg-amber-500' },
+  Completed: { pill: 'bg-sky-50 text-sky-700', dot: 'bg-sky-500' },
+  Approved: { pill: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' },
+  Rework: { pill: 'bg-rose-50 text-rose-700', dot: 'bg-rose-500' },
+};
 
 export default function TaskModule() {
   const { user } = useAuth();
@@ -45,131 +64,254 @@ export default function TaskModule() {
   };
 
   const handleStatusChange = async (taskId, status) => {
+    setMessage('');
+    setError('');
     try {
       await api.put(`/tasks/${taskId}/status`, { status });
       setMessage(`Task updated to ${status}.`);
       loadTasks();
-    } catch {
-      setError('Failed to update task status.');
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to update task status.');
     }
   };
 
+  const activeCount = tasks.filter((t) => ['Pending', 'In Progress', 'Rework'].includes(t.status)).length;
+  const approvedCount = tasks.filter((t) => t.status === 'Approved').length;
+
   return (
     <div className="space-y-6">
-      {message && <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-lg text-sm">{message}</div>}
-      {error && <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg text-sm">{error}</div>}
+      {/* Header Banner */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 shadow-md">
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center">
+              <ClipboardList className="w-6 h-6 text-indigo-300" />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold tracking-tight">
+                {isLeader ? 'Tasks & Team Workflow' : 'My Assigned Tasks'}
+              </h3>
+              <p className="text-xs text-slate-300 mt-0.5">
+                {isLeader
+                  ? 'Assign tasks to your team members and review completed work.'
+                  : 'Track your priorities, deadlines, and update task progress.'}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 text-xs shrink-0">
+            <span className="bg-amber-500/20 text-amber-200 border border-amber-400/30 font-semibold px-3 py-1 rounded-full">
+              {activeCount} Active
+            </span>
+            <span className="bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 font-semibold px-3 py-1 rounded-full">
+              {approvedCount} Approved
+            </span>
+          </div>
+        </div>
+        <div className="absolute -right-8 -top-8 w-40 h-40 bg-indigo-500/20 rounded-full blur-2xl" />
+      </div>
+
+      {message && (
+        <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl text-sm font-medium">
+          <CheckCircle2 className="w-4 h-4 shrink-0" /> {message}
+        </div>
+      )}
+      {error && (
+        <div className="flex items-center gap-2 bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-xl text-sm font-medium">
+          <AlertCircle className="w-4 h-4 shrink-0" /> {error}
+        </div>
+      )}
 
       {/* Create Task Form (Team Leader & Admin) */}
       {isLeader && (
-        <form onSubmit={handleCreateTask} className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-          <h3 className="font-semibold text-slate-800 flex items-center gap-2">
-            <PlusCircle className="w-5 h-5 text-indigo-600" />
-            Assign New Task & Workflow
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <form onSubmit={handleCreateTask} className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 space-y-5">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <PlusCircle className="w-4 h-4" />
+            </div>
+            <div>
+              <h4 className="font-semibold text-slate-900">Assign New Task</h4>
+              <p className="text-xs text-slate-500">
+                {user?.roleName === 'Team Leader'
+                  ? 'Only employees assigned under your team appear below.'
+                  : 'Create and assign a task with priority and deadline.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-600">Task Title</label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Build API docs"
+                value={form.title}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+                className={inputClass}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-600">Assign To</label>
+              <select
+                required
+                value={form.assignedTo}
+                onChange={(e) => setForm({ ...form, assignedTo: e.target.value })}
+                className={inputClass}
+              >
+                <option value="">Select Team Member</option>
+                {employees.map((emp) => (
+                  <option key={emp.employeeId} value={emp.employeeId}>
+                    {emp.fullName} ({emp.role?.roleName})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-600">Priority</label>
+              <select
+                value={form.priority}
+                onChange={(e) => setForm({ ...form, priority: e.target.value })}
+                className={inputClass}
+              >
+                <option value="Low">Low Priority</option>
+                <option value="Medium">Medium Priority</option>
+                <option value="High">High Priority</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-600">Due Date</label>
+              <input
+                type="date"
+                required
+                value={form.dueDate}
+                onChange={(e) => setForm({ ...form, dueDate: e.target.value })}
+                className={inputClass}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-600">Description (Optional)</label>
             <input
               type="text"
-              required
-              placeholder="Task Title"
-              value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-900"
-            />
-            <select
-              required
-              value={form.assignedTo}
-              onChange={(e) => setForm({ ...form, assignedTo: e.target.value })}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-900"
-            >
-              <option value="">Assign To Employee</option>
-              {employees.map((emp) => (
-                <option key={emp.employeeId} value={emp.employeeId}>{emp.fullName} ({emp.role?.roleName})</option>
-              ))}
-            </select>
-            <select
-              value={form.priority}
-              onChange={(e) => setForm({ ...form, priority: e.target.value })}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-900"
-            >
-              <option value="Low">Low Priority</option>
-              <option value="Medium">Medium Priority</option>
-              <option value="High">High Priority</option>
-            </select>
-            <input
-              type="date"
-              required
-              value={form.dueDate}
-              onChange={(e) => setForm({ ...form, dueDate: e.target.value })}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-900"
+              placeholder="Add clear instructions or expected deliverables..."
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              className={inputClass}
             />
           </div>
-          <input
-            type="text"
-            placeholder="Task Description (optional)"
-            value={form.description}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
-            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-900"
-          />
-          <button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-5 py-2 rounded-lg cursor-pointer">
-            Assign Task
+
+          {employees.length === 0 && (
+            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 px-3 py-2 rounded-xl">
+              No employees are currently assigned under your team. Ask an Admin to assign team members first.
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={employees.length === 0}
+            className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 text-white text-sm font-semibold px-5 py-2.5 rounded-xl shadow-sm transition cursor-pointer"
+          >
+            <PlusCircle className="w-4 h-4" /> Assign Task
           </button>
         </form>
       )}
 
       {/* Task Board Table */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center gap-2">
-          <ClipboardList className="w-5 h-5 text-indigo-600" />
-          <h3 className="font-semibold text-slate-800">Tasks & Workflow Progress</h3>
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between">
+          <div>
+            <h4 className="font-semibold text-slate-900">Tasks & Workflow Progress</h4>
+            <p className="text-xs text-slate-500">{tasks.length} task{tasks.length !== 1 ? 's' : ''} total</p>
+          </div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+            <thead className="bg-slate-50/80 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-100">
               <tr>
-                <th className="px-6 py-3 font-medium">Task</th>
-                <th className="px-6 py-3 font-medium">Assigned To</th>
-                <th className="px-6 py-3 font-medium">Priority</th>
-                <th className="px-6 py-3 font-medium">Due Date</th>
-                <th className="px-6 py-3 font-medium">Status</th>
-                <th className="px-6 py-3 font-medium text-right">Actions</th>
+                <th className="px-6 py-3 font-semibold">Task</th>
+                <th className="px-5 py-3 font-semibold">Assigned To</th>
+                <th className="px-5 py-3 font-semibold">Priority</th>
+                <th className="px-5 py-3 font-semibold">Due Date</th>
+                <th className="px-5 py-3 font-semibold">Status</th>
+                <th className="px-6 py-3 font-semibold text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {tasks.map((t) => (
-                <tr key={t.taskId}>
-                  <td className="px-6 py-3 font-medium text-slate-800">{t.title}</td>
-                  <td className="px-6 py-3 text-slate-600">{t.assignee?.fullName}</td>
-                  <td className="px-6 py-3 text-slate-600">{t.priority}</td>
-                  <td className="px-6 py-3 text-slate-600">{new Date(t.dueDate).toLocaleDateString()}</td>
-                  <td className="px-6 py-3">
-                    <span className="text-xs font-medium bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-full">
-                      {t.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-3 text-right space-x-2">
-                    {t.status === 'Pending' || t.status === 'Rework' ? (
-                      <button onClick={() => handleStatusChange(t.taskId, 'In Progress')} className="text-xs bg-amber-100 text-amber-800 px-2.5 py-1 rounded cursor-pointer">
-                        Start
-                      </button>
-                    ) : null}
-                    {t.status === 'In Progress' && (
-                      <button onClick={() => handleStatusChange(t.taskId, 'Completed')} className="text-xs bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded cursor-pointer">
-                        Mark Completed
-                      </button>
-                    )}
-                    {isLeader && t.status === 'Completed' && (
-                      <>
-                        <button onClick={() => handleStatusChange(t.taskId, 'Approved')} className="text-xs bg-emerald-600 text-white px-2.5 py-1 rounded cursor-pointer">
-                          Approve
-                        </button>
-                        <button onClick={() => handleStatusChange(t.taskId, 'Rework')} className="text-xs bg-rose-100 text-rose-800 px-2.5 py-1 rounded cursor-pointer">
-                          Rework
-                        </button>
-                      </>
-                    )}
+              {tasks.map((t) => {
+                const st = statusBadge[t.status] || statusBadge.Pending;
+                const pr = priorityBadge[t.priority] || priorityBadge.Medium;
+                return (
+                  <tr key={t.taskId} className="hover:bg-indigo-50/30 transition-colors">
+                    <td className="px-6 py-3.5 max-w-xs">
+                      <p className="font-semibold text-slate-900 leading-tight">{t.title}</p>
+                      {t.description && (
+                        <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{t.description}</p>
+                      )}
+                    </td>
+                    <td className="px-5 py-3.5 text-slate-700 text-xs font-medium">
+                      {t.assignee?.fullName}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <span className={`inline-flex text-xs font-semibold px-2.5 py-0.5 rounded-full border ${pr}`}>
+                        {t.priority}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3.5 text-slate-600 text-xs tabular-nums">
+                      {new Date(t.dueDate).toLocaleDateString()}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ${st.pill}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${st.dot}`} />
+                        {t.status}
+                      </span>
+                    </td>
+                    <td className="px-6 py-3.5 text-right">
+                      <div className="inline-flex items-center gap-2">
+                        {(t.status === 'Pending' || t.status === 'Rework') && (
+                          <button
+                            onClick={() => handleStatusChange(t.taskId, 'In Progress')}
+                            className="inline-flex items-center gap-1 text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-1.5 rounded-lg hover:bg-amber-100 transition cursor-pointer"
+                          >
+                            <Play className="w-3 h-3" /> Start
+                          </button>
+                        )}
+                        {t.status === 'In Progress' && (
+                          <button
+                            onClick={() => handleStatusChange(t.taskId, 'Completed')}
+                            className="inline-flex items-center gap-1 text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200 px-2.5 py-1.5 rounded-lg hover:bg-sky-100 transition cursor-pointer"
+                          >
+                            <Check className="w-3.5 h-3.5" /> Mark Completed
+                          </button>
+                        )}
+                        {isLeader && t.status === 'Completed' && (
+                          <>
+                            <button
+                              onClick={() => handleStatusChange(t.taskId, 'Approved')}
+                              className="inline-flex items-center gap-1 text-xs font-semibold bg-emerald-600 text-white px-2.5 py-1.5 rounded-lg hover:bg-emerald-700 transition cursor-pointer"
+                            >
+                              <Check className="w-3.5 h-3.5" /> Approve
+                            </button>
+                            <button
+                              onClick={() => handleStatusChange(t.taskId, 'Rework')}
+                              className="inline-flex items-center gap-1 text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-1.5 rounded-lg hover:bg-rose-100 transition cursor-pointer"
+                            >
+                              <RotateCcw className="w-3 h-3" /> Rework
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {tasks.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-6 py-10 text-center text-slate-500 text-sm">
+                    No tasks found yet.
                   </td>
                 </tr>
-              ))}
+              )}
             </tbody>
           </table>
         </div>
