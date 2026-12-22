@@ -11,7 +11,7 @@ import {
   Building2, LayoutDashboard, Users, MapPin, CalendarOff,
   ClipboardList, Bell, LogOut, UserCheck, UserX, Clock,
   CheckCircle2, FileCheck2, Sliders, BarChart3, Trash2, Power, X,
-  Search, ChevronRight, Sparkles,
+  Search, ChevronRight, Sparkles,Search, ChevronRight, Sparkles, Menu,
 } from 'lucide-react';
 
 // Helper: extract up to 2 uppercase initials from full name
@@ -75,6 +75,7 @@ export default function Dashboard() {
   const [adminMessage, setAdminMessage] = useState('');
   const [notifications, setNotifications] = useState([]);
   const [showNotif, setShowNotif] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const loadDashboardData = async () => {
     try {
@@ -265,10 +266,81 @@ export default function Dashboard() {
         </div>
       </aside>
 
+      {/* Mobile Slide-Over Navigation Drawer */}
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-50 md:hidden flex">
+          <div className="fixed inset-0 bg-slate-950/60" onClick={() => setMobileNavOpen(false)} />
+          <aside className="relative w-64 max-w-[80vw] bg-slate-950 text-slate-200 flex flex-col justify-between z-10 shadow-2xl">
+            <div>
+              <div className="h-16 px-5 flex items-center justify-between border-b border-slate-800/80">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 bg-gradient-to-br from-indigo-500 to-violet-600 rounded-xl flex items-center justify-center text-white">
+                    <Building2 className="w-4 h-4" />
+                  </div>
+                  <span className="font-bold text-white">WorkSphere</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileNavOpen(false)}
+                  className="p-1.5 text-slate-400 hover:text-white cursor-pointer"
+                  aria-label="Close Navigation"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <nav className="p-4 space-y-1">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveTab(item.id);
+                        setMobileNavOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium cursor-pointer ${
+                        active ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-900 hover:text-white'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" />
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+            <div className="p-4 border-t border-slate-800 flex items-center justify-between">
+              <div className="truncate">
+                <p className="text-xs font-semibold text-white truncate">{user?.fullName}</p>
+                <p className="text-[11px] text-indigo-400">{role}</p>
+              </div>
+              <button type="button" onClick={logout} className="p-2 text-slate-400 hover:text-rose-400 cursor-pointer" title="Logout">
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         <header className="h-16 bg-white/90 backdrop-blur border-b border-slate-200 px-6 flex items-center justify-between sticky top-0 z-30">
           <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              className="md:hidden p-2 -ml-2 text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
+              aria-label="Open Navigation"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <h2 className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight truncate">
+              {navItems.find((n) => n.id === activeTab)?.label || 'Dashboard'}
+            </h2>
+          </div>
             <h2 className="text-lg font-semibold text-slate-900 tracking-tight">
               {navItems.find((n) => n.id === activeTab)?.label || 'Dashboard'}
             </h2>
@@ -295,7 +367,7 @@ export default function Dashboard() {
           </div>
 
           {showNotif && (
-            <div className="absolute right-6 top-16 w-80 bg-white border border-slate-200 rounded-2xl shadow-xl p-4 z-50 space-y-2.5">
+            <div className="absolute right-3 sm:right-6 top-16 w-[calc(100vw-1.5rem)] sm:w-80 bg-white border border-slate-200 rounded-2xl shadow-xl p-4 z-50 space-y-2.5">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-semibold text-slate-800">Notifications</p>
                 <span className="text-[11px] font-medium text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
@@ -325,7 +397,7 @@ export default function Dashboard() {
           )}
         </header>
 
-        <main className="p-6 max-w-7xl w-full mx-auto space-y-6">
+      <main className="p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
           {activeTab === 'overview' && (
             <>
               {/* Hero Greeting Banner */}
