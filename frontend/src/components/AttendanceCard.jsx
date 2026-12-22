@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { MapPin, Clock, AlertCircle, CheckCircle2 } from 'lucide-react';
+import {
+  MapPin, Clock, AlertCircle, CheckCircle2, LogIn, LogOut, ShieldCheck, CalendarDays,
+} from 'lucide-react';
 import api from '../api/axios';
 
 export default function AttendanceCard() {
@@ -7,6 +9,7 @@ export default function AttendanceCard() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [now, setNow] = useState(new Date());
 
   const fetchMyAttendance = async () => {
     try {
@@ -19,6 +22,8 @@ export default function AttendanceCard() {
 
   useEffect(() => {
     fetchMyAttendance();
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
   }, []);
 
   // Capture browser GPS coordinates and send to check-in or check-out API
@@ -55,91 +60,147 @@ export default function AttendanceCard() {
     );
   };
 
+  const totalHours = logs.reduce((sum, l) => sum + (Number(l.workedHours) || 0), 0);
+
   return (
     <div className="space-y-6">
+      {/* Live Clock Header Banner */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 shadow-md">
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center">
+              <MapPin className="w-6 h-6 text-indigo-300" />
+            </div>
+            <div>
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
+                <ShieldCheck className="w-3.5 h-3.5" /> Haversine 50m Verified
+              </div>
+              <h3 className="text-xl font-bold tracking-tight mt-0.5">
+                GPS Daily Attendance
+              </h3>
+              <p className="text-xs text-slate-300 mt-0.5">
+                Check in and out securely within the configured office geofence.
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-white/10 border border-white/15 rounded-2xl px-5 py-3 text-right shrink-0">
+            <p className="text-2xl font-bold tabular-nums tracking-tight leading-none">
+              {now.toLocaleTimeString()}
+            </p>
+            <p className="text-[11px] text-slate-300 mt-1">
+              {now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+            </p>
+          </div>
+        </div>
+        <div className="absolute -right-8 -top-8 w-40 h-40 bg-indigo-500/20 rounded-full blur-2xl" />
+      </div>
+
       {/* GPS Action Card */}
-      <div className="bg-white rounded-xl border border-slate-200 p-6">
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="font-semibold text-slate-800 flex items-center gap-2">
-            <MapPin className="w-5 h-5 text-indigo-600" />
-            GPS-Verified Daily Attendance (50m Radius)
-          </h3>
-          <span className="text-xs text-slate-500 flex items-center gap-1">
-            <Clock className="w-3.5 h-3.5" /> Haversine Verified
-          </span>
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h4 className="font-semibold text-slate-900">Record Today&apos;s Attendance</h4>
+            <p className="text-xs text-slate-500 mt-0.5">Your browser shares live coordinates for server-side distance verification.</p>
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 bg-indigo-50 text-indigo-700 font-semibold px-3 py-1 rounded-full">
+              <CalendarDays className="w-3.5 h-3.5" /> {logs.length} Days
+            </span>
+            <span className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 font-semibold px-3 py-1 rounded-full">
+              <Clock className="w-3.5 h-3.5" /> {totalHours.toFixed(2)}h Total
+            </span>
+          </div>
         </div>
 
         {message && (
-          <div className="mb-4 flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-lg text-sm">
+          <div className="flex items-center gap-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl text-sm font-medium">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{message}</span>
           </div>
         )}
         {error && (
-          <div className="mb-4 flex items-center gap-2 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg text-sm">
+          <div className="flex items-center gap-2.5 bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-xl text-sm font-medium">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
-        <div className="flex gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
           <button
             disabled={loading}
             onClick={() => handleAttendance('in')}
-            className="flex-1 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-sm font-medium py-2.5 rounded-lg cursor-pointer"
+            className="flex items-center justify-center gap-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-sm font-semibold py-3.5 rounded-xl shadow-sm transition cursor-pointer"
           >
+            <LogIn className="w-4 h-4" />
             {loading ? 'Verifying GPS...' : 'GPS Check-In'}
           </button>
           <button
             disabled={loading}
             onClick={() => handleAttendance('out')}
-            className="flex-1 bg-slate-800 hover:bg-slate-900 disabled:bg-slate-400 text-white text-sm font-medium py-2.5 rounded-lg cursor-pointer"
+            className="flex items-center justify-center gap-2.5 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-white text-sm font-semibold py-3.5 rounded-xl shadow-sm transition cursor-pointer"
           >
+            <LogOut className="w-4 h-4" />
             {loading ? 'Verifying GPS...' : 'GPS Check-Out'}
           </button>
         </div>
       </div>
 
       {/* Attendance History Table */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200">
-          <h3 className="font-semibold text-slate-800">My Attendance Logs</h3>
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between">
+          <div>
+            <h4 className="font-semibold text-slate-900">My Attendance Logs</h4>
+            <p className="text-xs text-slate-500">Last 30 recorded days</p>
+          </div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+            <thead className="bg-slate-50/80 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-100">
               <tr>
-                <th className="px-6 py-3 font-medium">Date</th>
-                <th className="px-6 py-3 font-medium">Check-In</th>
-                <th className="px-6 py-3 font-medium">Check-Out</th>
-                <th className="px-6 py-3 font-medium">Worked Hours</th>
-                <th className="px-6 py-3 font-medium">Status</th>
+                <th className="px-6 py-3 font-semibold">Date</th>
+                <th className="px-6 py-3 font-semibold">Check-In</th>
+                <th className="px-6 py-3 font-semibold">Check-Out</th>
+                <th className="px-6 py-3 font-semibold">Worked Hours</th>
+                <th className="px-6 py-3 font-semibold">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {logs.map((log) => (
-                <tr key={log.attendanceId}>
-                  <td className="px-6 py-3 text-slate-800">
-                    {new Date(log.attendanceDate).toLocaleDateString()}
-                  </td>
-                  <td className="px-6 py-3 text-slate-600">
-                    {log.checkInTime ? new Date(log.checkInTime).toLocaleTimeString() : '—'}
-                  </td>
-                  <td className="px-6 py-3 text-slate-600">
-                    {log.checkOutTime ? new Date(log.checkOutTime).toLocaleTimeString() : '—'}
-                  </td>
-                  <td className="px-6 py-3 text-slate-600">{log.workedHours}h</td>
-                  <td className="px-6 py-3">
-                    <span className="text-xs font-medium bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full">
-                      {log.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
+              {logs.map((log) => {
+                const isCorrected = log.status === 'Corrected';
+                return (
+                  <tr key={log.attendanceId} className="hover:bg-indigo-50/30 transition-colors">
+                    <td className="px-6 py-3.5 font-medium text-slate-900">
+                      {new Date(log.attendanceDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                    </td>
+                    <td className="px-6 py-3.5 text-slate-600 tabular-nums">
+                      {log.checkInTime ? new Date(log.checkInTime).toLocaleTimeString() : '—'}
+                    </td>
+                    <td className="px-6 py-3.5 text-slate-600 tabular-nums">
+                      {log.checkOutTime ? new Date(log.checkOutTime).toLocaleTimeString() : '—'}
+                    </td>
+                    <td className="px-6 py-3.5 font-semibold text-slate-800 tabular-nums">
+                      {log.workedHours ?? 0}h
+                    </td>
+                    <td className="px-6 py-3.5">
+                      <span
+                        className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ${
+                          isCorrected
+                            ? 'bg-amber-50 text-amber-700'
+                            : 'bg-emerald-50 text-emerald-700'
+                        }`}
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full ${isCorrected ? 'bg-amber-500' : 'bg-emerald-500'}`} />
+                        {log.status}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
               {logs.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-6 py-6 text-center text-slate-500">
-                    No attendance records yet.
+                  <td colSpan={5} className="px-6 py-10 text-center text-slate-500 text-sm">
+                    No attendance records yet. Use GPS Check-In above to log your first day.
                   </td>
                 </tr>
               )}

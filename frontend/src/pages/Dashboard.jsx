@@ -11,7 +11,26 @@ import {
   Building2, LayoutDashboard, Users, MapPin, CalendarOff,
   ClipboardList, Bell, LogOut, UserCheck, UserX, Clock,
   CheckCircle2, FileCheck2, Sliders, BarChart3, Trash2, Power, X,
+  Search, ChevronRight, Sparkles,
 } from 'lucide-react';
+
+// Helper: extract up to 2 uppercase initials from full name
+function getInitials(name = '') {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((n) => n[0]?.toUpperCase() || '')
+    .join('') || 'U';
+}
+
+// Role visual badge & dot themes
+const roleTheme = {
+  Admin: { badge: 'bg-slate-100 text-slate-800 border-slate-200', dot: 'bg-slate-700', avatar: 'bg-slate-800 text-white' },
+  'HR Manager': { badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', dot: 'bg-emerald-500', avatar: 'bg-emerald-600 text-white' },
+  'Team Leader': { badge: 'bg-amber-50 text-amber-700 border-amber-200', dot: 'bg-amber-500', avatar: 'bg-amber-500 text-white' },
+  Employee: { badge: 'bg-indigo-50 text-indigo-700 border-indigo-200', dot: 'bg-indigo-500', avatar: 'bg-indigo-600 text-white' },
+};
 
 export default function Dashboard() {
   const { user, logout } = useAuth();
@@ -52,6 +71,7 @@ export default function Dashboard() {
   const [statsData, setStatsData] = useState(null);
   const [adminOverview, setAdminOverview] = useState(null);
   const [adminFilter, setAdminFilter] = useState('all'); // 'all' | 'present' | 'absent' | roleName | null
+  const [searchQuery, setSearchQuery] = useState('');
   const [adminMessage, setAdminMessage] = useState('');
   const [notifications, setNotifications] = useState([]);
   const [showNotif, setShowNotif] = useState(false);
@@ -119,31 +139,37 @@ export default function Dashboard() {
   };
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
+  const formattedDate = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
 
   const roleStatsConfig = {
     Admin: [
-      { label: 'Total Employees', value: statsData?.totalEmployees ?? 0, icon: Users, color: 'bg-indigo-50 text-indigo-600', filterKey: 'all' },
-      { label: 'Present Today', value: statsData?.presentToday ?? 0, icon: UserCheck, color: 'bg-emerald-50 text-emerald-600', filterKey: 'present' },
-      { label: 'Absent / Leave', value: statsData?.absentToday ?? 0, icon: UserX, color: 'bg-rose-50 text-rose-600', filterKey: 'absent' },
-      { label: 'Office Radius', value: `${statsData?.radiusMeters ?? 50}m`, icon: MapPin, color: 'bg-sky-50 text-sky-600', goTab: 'gps_settings' },
+      { label: 'Total Employees', value: statsData?.totalEmployees ?? 0, icon: Users, color: 'bg-indigo-600 text-white shadow-indigo-200', ring: 'border-indigo-200', filterKey: 'all' },
+      { label: 'Present Today', value: statsData?.presentToday ?? 0, icon: UserCheck, color: 'bg-emerald-600 text-white shadow-emerald-200', ring: 'border-emerald-200', filterKey: 'present' },
+      { label: 'Absent / Leave', value: statsData?.absentToday ?? 0, icon: UserX, color: 'bg-rose-600 text-white shadow-rose-200', ring: 'border-rose-200', filterKey: 'absent' },
+      { label: 'Office Radius', value: `${statsData?.radiusMeters ?? 50}m`, icon: MapPin, color: 'bg-sky-600 text-white shadow-sky-200', ring: 'border-sky-200', goTab: 'gps_settings' },
     ],
     'HR Manager': [
-      { label: 'Present Today', value: statsData?.presentToday ?? 0, icon: UserCheck, color: 'bg-emerald-50 text-emerald-600' },
-      { label: 'Pending Leaves', value: statsData?.pendingLeaves ?? 0, icon: CalendarOff, color: 'bg-amber-50 text-amber-600' },
-      { label: 'Total Staff', value: statsData?.totalEmployees ?? 0, icon: Users, color: 'bg-indigo-50 text-indigo-600' },
-      { label: 'Absent Today', value: statsData?.absentToday ?? 0, icon: UserX, color: 'bg-rose-50 text-rose-600' },
+      { label: 'Present Today', value: statsData?.presentToday ?? 0, icon: UserCheck, color: 'bg-emerald-600 text-white shadow-emerald-200' },
+      { label: 'Pending Leaves', value: statsData?.pendingLeaves ?? 0, icon: CalendarOff, color: 'bg-amber-500 text-white shadow-amber-200' },
+      { label: 'Total Staff', value: statsData?.totalEmployees ?? 0, icon: Users, color: 'bg-indigo-600 text-white shadow-indigo-200' },
+      { label: 'Absent Today', value: statsData?.absentToday ?? 0, icon: UserX, color: 'bg-rose-600 text-white shadow-rose-200' },
     ],
     'Team Leader': [
-      { label: 'Active Tasks', value: statsData?.pendingTasks ?? 0, icon: ClipboardList, color: 'bg-indigo-50 text-indigo-600' },
-      { label: 'Completed Tasks', value: statsData?.completedTasks ?? 0, icon: CheckCircle2, color: 'bg-emerald-50 text-emerald-600' },
-      { label: 'Pending Leaves', value: statsData?.pendingLeaves ?? 0, icon: CalendarOff, color: 'bg-amber-50 text-amber-600' },
-      { label: 'Present Today', value: statsData?.presentToday ?? 0, icon: UserCheck, color: 'bg-sky-50 text-sky-600' },
+      { label: 'Active Tasks', value: statsData?.pendingTasks ?? 0, icon: ClipboardList, color: 'bg-indigo-600 text-white shadow-indigo-200' },
+      { label: 'Completed Tasks', value: statsData?.completedTasks ?? 0, icon: CheckCircle2, color: 'bg-emerald-600 text-white shadow-emerald-200' },
+      { label: 'Pending Leaves', value: statsData?.pendingLeaves ?? 0, icon: CalendarOff, color: 'bg-amber-500 text-white shadow-amber-200' },
+      { label: 'Present Today', value: statsData?.presentToday ?? 0, icon: UserCheck, color: 'bg-sky-600 text-white shadow-sky-200' },
     ],
     Employee: [
-      { label: 'Today Status', value: statsData?.myTodayStatus ?? 'Not Checked In', icon: Clock, color: 'bg-amber-50 text-amber-600' },
-      { label: 'My Pending Tasks', value: statsData?.myPendingTasks ?? 0, icon: ClipboardList, color: 'bg-indigo-50 text-indigo-600' },
-      { label: 'Completed Tasks', value: statsData?.myCompletedTasks ?? 0, icon: CheckCircle2, color: 'bg-emerald-50 text-emerald-600' },
-      { label: 'Unread Alerts', value: unreadCount, icon: Bell, color: 'bg-sky-50 text-sky-600' },
+      { label: 'Today Status', value: statsData?.myTodayStatus ?? 'Not Checked In', icon: Clock, color: 'bg-amber-500 text-white shadow-amber-200' },
+      { label: 'My Pending Tasks', value: statsData?.myPendingTasks ?? 0, icon: ClipboardList, color: 'bg-indigo-600 text-white shadow-indigo-200' },
+      { label: 'Completed Tasks', value: statsData?.myCompletedTasks ?? 0, icon: CheckCircle2, color: 'bg-emerald-600 text-white shadow-emerald-200' },
+      { label: 'Unread Alerts', value: unreadCount, icon: Bell, color: 'bg-sky-600 text-white shadow-sky-200' },
     ],
   };
 
@@ -156,93 +182,182 @@ export default function Dashboard() {
 
   const getFilteredAdminEmployees = () => {
     if (!adminOverview || !adminFilter) return [];
-    if (adminFilter === 'all') return adminOverview.allEmployees;
-    if (adminFilter === 'present') return adminOverview.presentEmployees;
-    if (adminFilter === 'absent') return adminOverview.absentEmployees;
-    return adminOverview.allEmployees.filter((e) => e.role?.roleName === adminFilter);
+    let list = adminOverview.allEmployees;
+    if (adminFilter === 'present') list = adminOverview.presentEmployees;
+    else if (adminFilter === 'absent') list = adminOverview.absentEmployees;
+    else if (adminFilter !== 'all') {
+      list = adminOverview.allEmployees.filter((e) => e.role?.roleName === adminFilter);
+    }
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(
+      (e) =>
+        e.fullName.toLowerCase().includes(q) ||
+        e.email.toLowerCase().includes(q) ||
+        (e.department || '').toLowerCase().includes(q)
+    );
   };
 
   const filteredList = getFilteredAdminEmployees();
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900 flex">
-      <aside className="w-64 bg-slate-900 text-slate-200 flex-col justify-between hidden md:flex">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex">
+      {/* Sidebar */}
+      <aside className="w-64 bg-slate-950 text-slate-200 flex-col justify-between hidden md:flex border-r border-slate-800/80">
         <div>
-          <div className="h-16 px-6 flex items-center gap-3 border-b border-slate-800">
-            <div className="w-9 h-9 bg-indigo-600 rounded-lg flex items-center justify-center text-white">
+          <div className="h-16 px-5 flex items-center gap-3 border-b border-slate-800/80">
+            <div className="w-9 h-9 bg-gradient-to-br from-indigo-500 to-violet-600 rounded-xl flex items-center justify-center text-white shadow-md shadow-indigo-900/40">
               <Building2 className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="font-bold text-white leading-none">WorkSphere</h1>
-              <span className="text-xs text-slate-400">{role} Portal</span>
+              <h1 className="font-bold text-white tracking-tight leading-none">WorkSphere</h1>
+              <span className="text-[11px] text-slate-400">{role} Workspace</span>
             </div>
           </div>
-          <nav className="p-4 space-y-1.5">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveTab(item.id)}
-                  className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                    activeTab === item.id ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
+
+          <div className="px-4 pt-5 pb-2">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 px-3 mb-2">
+              Navigation
+            </p>
+            <nav className="space-y-1">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setActiveTab(item.id)}
+                    className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
+                      active
+                        ? 'bg-indigo-600 text-white shadow-md shadow-indigo-950/50'
+                        : 'text-slate-300 hover:bg-slate-900 hover:text-white'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3">
+                      <Icon className="w-4 h-4" />
+                      {item.label}
+                    </span>
+                    {active && <ChevronRight className="w-3.5 h-3.5 opacity-80" />}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
         </div>
 
-        <div className="p-4 border-t border-slate-800 flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-white">{user?.fullName}</p>
-            <p className="text-xs text-indigo-400">{role}</p>
+        <div className="p-4 m-3 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-bold flex items-center justify-center shrink-0">
+              {getInitials(user?.fullName)}
+            </div>
+            <div className="truncate">
+              <p className="text-xs font-semibold text-white truncate">{user?.fullName}</p>
+              <p className="text-[11px] text-indigo-400 truncate">{role}</p>
+            </div>
           </div>
-          <button onClick={logout} title="Logout" className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg cursor-pointer">
+          <button
+            onClick={logout}
+            title="Logout"
+            className="p-2 text-slate-400 hover:text-rose-400 hover:bg-slate-800 rounded-lg transition cursor-pointer shrink-0"
+          >
             <LogOut className="w-4 h-4" />
           </button>
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col">
-        <header className="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between relative">
-          <h2 className="text-lg font-semibold text-slate-800">
-            {navItems.find((n) => n.id === activeTab)?.label || 'Dashboard'}
-          </h2>
-          <div className="flex items-center gap-4">
-            <span className="text-xs font-medium bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full border border-indigo-200">{role}</span>
-            <button onClick={() => setShowNotif(!showNotif)} className="relative p-2 text-slate-500 hover:bg-slate-100 rounded-full cursor-pointer">
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="h-16 bg-white/90 backdrop-blur border-b border-slate-200 px-6 flex items-center justify-between sticky top-0 z-30">
+          <div className="flex items-center gap-3">
+            <h2 className="text-lg font-semibold text-slate-900 tracking-tight">
+              {navItems.find((n) => n.id === activeTab)?.label || 'Dashboard'}
+            </h2>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="hidden sm:inline-flex text-xs font-medium text-slate-500">
+              {formattedDate}
+            </span>
+            <span className={`text-xs font-semibold px-3 py-1 rounded-full border ${roleTheme[role]?.badge || roleTheme.Employee.badge}`}>
+              {role}
+            </span>
+            <button
+              onClick={() => setShowNotif(!showNotif)}
+              className="relative p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+            >
               <Bell className="w-5 h-5" />
-              {unreadCount > 0 && <span className="w-2.5 h-2.5 bg-rose-500 rounded-full absolute top-1.5 right-1.5"></span>}
+              {unreadCount > 0 && (
+                <span className="min-w-[18px] h-[18px] px-1 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center absolute -top-0.5 -right-0.5">
+                  {unreadCount}
+                </span>
+              )}
             </button>
           </div>
 
           {showNotif && (
-            <div className="absolute right-6 top-16 w-80 bg-white border border-slate-200 rounded-xl shadow-lg p-4 z-50 space-y-2">
-              <p className="text-sm font-semibold text-slate-800">Notifications ({unreadCount} unread)</p>
-              <div className="max-h-64 overflow-y-auto space-y-2">
+            <div className="absolute right-6 top-16 w-80 bg-white border border-slate-200 rounded-2xl shadow-xl p-4 z-50 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-semibold text-slate-800">Notifications</p>
+                <span className="text-[11px] font-medium text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
+                  {unreadCount} unread
+                </span>
+              </div>
+              <div className="max-h-64 overflow-y-auto space-y-2 pr-1">
                 {notifications.map((n) => (
                   <div
                     key={n.notificationId}
                     onClick={() => !n.isRead && markRead(n.notificationId)}
-                    className={`p-2.5 rounded-lg text-xs cursor-pointer ${n.isRead ? 'bg-slate-50 text-slate-500' : 'bg-indigo-50 text-slate-800 font-medium'}`}
+                    className={`p-3 rounded-xl text-xs cursor-pointer border transition ${
+                      n.isRead
+                        ? 'bg-slate-50 border-slate-100 text-slate-500'
+                        : 'bg-indigo-50/70 border-indigo-100 text-slate-800 hover:bg-indigo-50'
+                    }`}
                   >
-                    <p className="font-semibold">{n.title}</p>
-                    <p>{n.message}</p>
+                    <p className="font-semibold text-slate-900">{n.title}</p>
+                    <p className="mt-0.5 leading-relaxed">{n.message}</p>
                   </div>
                 ))}
-                {notifications.length === 0 && <p className="text-xs text-slate-500">No notifications yet.</p>}
+                {notifications.length === 0 && (
+                  <p className="text-xs text-slate-500 py-4 text-center">No notifications yet.</p>
+                )}
               </div>
             </div>
           )}
         </header>
 
-        <main className="p-6 space-y-6">
+        <main className="p-6 max-w-7xl w-full mx-auto space-y-6">
           {activeTab === 'overview' && (
             <>
+              {/* Hero Greeting Banner */}
+              <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 shadow-md">
+                <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                  <div>
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-300 mb-1.5">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      {role} Command Center
+                    </div>
+                    <h3 className="text-2xl font-bold tracking-tight">
+                      Welcome back, {user?.fullName}
+                    </h3>
+                    <p className="text-sm text-slate-300 mt-1">
+                      Live PostgreSQL metrics and GPS-verified attendance overview for {formattedDate}.
+                    </p>
+                  </div>
+                  {role === 'Admin' && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('employees')}
+                      className="self-start sm:self-center bg-white text-slate-900 hover:bg-indigo-50 text-xs font-semibold px-4 py-2.5 rounded-xl shadow-sm transition cursor-pointer"
+                    >
+                      + Add New Employee
+                    </button>
+                  )}
+                </div>
+                <div className="absolute -right-10 -top-10 w-44 h-44 bg-indigo-500/20 rounded-full blur-2xl" />
+                <div className="absolute -left-10 -bottom-12 w-44 h-44 bg-violet-500/15 rounded-full blur-2xl" />
+              </div>
+
+              {/* Elevated KPI Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 {stats.map((stat) => {
                   const Icon = stat.icon;
@@ -258,20 +373,29 @@ export default function Dashboard() {
                         if (stat.goTab) setActiveTab(stat.goTab);
                         else if (stat.filterKey) setAdminFilter(stat.filterKey);
                       }}
-                      className={`text-left bg-white rounded-xl border p-5 flex items-center justify-between transition ${
-                        isClickable ? 'cursor-pointer hover:border-indigo-400 hover:shadow-sm' : 'cursor-default'
-                      } ${isActiveCard ? 'border-indigo-600 ring-2 ring-indigo-100' : 'border-slate-200'}`}
+                      className={`group text-left bg-white rounded-2xl border p-5 flex items-start justify-between transition-all duration-200 ${
+                        isClickable ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md' : 'cursor-default'
+                      } ${
+                        isActiveCard
+                          ? 'border-indigo-500 ring-2 ring-indigo-100 shadow-sm'
+                          : 'border-slate-200/90 shadow-xs'
+                      }`}
                     >
                       <div>
-                        <p className="text-sm text-slate-500">{stat.label}</p>
-                        <p className="text-2xl font-bold text-slate-800 mt-1">{stat.value}</p>
+                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                          {stat.label}
+                        </p>
+                        <p className="text-3xl font-bold text-slate-900 mt-2 tabular-nums">
+                          {stat.value}
+                        </p>
                         {isClickable && (
-                          <p className="text-xs text-indigo-600 mt-1 font-medium">
-                            {stat.goTab ? 'Configure GPS →' : 'Click to view list →'}
+                          <p className="text-xs text-indigo-600 mt-2 font-medium inline-flex items-center gap-0.5 group-hover:gap-1.5 transition-all">
+                            {stat.goTab ? 'Configure GPS' : 'View details'}
+                            <ChevronRight className="w-3.5 h-3.5" />
                           </p>
                         )}
                       </div>
-                      <div className={`w-11 h-11 rounded-lg flex items-center justify-center ${stat.color}`}>
+                      <div className={`w-11 h-11 rounded-xl flex items-center justify-center shadow-sm ${stat.color}`}>
                         <Icon className="w-5 h-5" />
                       </div>
                     </button>
@@ -283,148 +407,189 @@ export default function Dashboard() {
               {role === 'Admin' && adminOverview && (
                 <div className="space-y-4">
                   {/* Role-wise count pills */}
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setAdminFilter('all')}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border cursor-pointer ${
-                        adminFilter === 'all'
-                          ? 'bg-indigo-600 text-white border-indigo-600'
-                          : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
-                      }`}
-                    >
-                      All ({adminOverview.allEmployees.length})
-                    </button>
-                    {roleNamesOrder.map((rName) => (
+                  <div className="bg-white rounded-2xl border border-slate-200/90 p-3 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
-                        key={rName}
                         type="button"
-                        onClick={() => setAdminFilter(rName)}
-                        className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border cursor-pointer ${
-                          adminFilter === rName
-                            ? 'bg-indigo-600 text-white border-indigo-600'
-                            : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
+                        onClick={() => setAdminFilter('all')}
+                        className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                          adminFilter === 'all'
+                            ? 'bg-slate-900 text-white shadow-sm'
+                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                         }`}
                       >
-                        {rName} ({adminOverview.roleCounts?.[rName] ?? 0})
+                        All Staff ({adminOverview.allEmployees.length})
                       </button>
-                    ))}
+                      {roleNamesOrder.map((rName) => {
+                        const isSelected = adminFilter === rName;
+                        const theme = roleTheme[rName] || roleTheme.Employee;
+                        return (
+                          <button
+                            key={rName}
+                            type="button"
+                            onClick={() => setAdminFilter(rName)}
+                            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-2 border transition cursor-pointer ${
+                              isSelected
+                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                                : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
+                            }`}
+                          >
+                            <span className={`w-2 h-2 rounded-full ${isSelected ? 'bg-white' : theme.dot}`} />
+                            {rName}
+                            <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}`}>
+                              {adminOverview.roleCounts?.[rName] ?? 0}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="relative w-full sm:w-64">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        placeholder="Search name, email, dept..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                      />
+                    </div>
                   </div>
 
                   {adminMessage && (
-                    <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-2.5 rounded-lg text-sm flex items-center justify-between">
+                    <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-2.5 rounded-xl text-sm flex items-center justify-between">
                       <span>{adminMessage}</span>
                       <button onClick={() => setAdminMessage('')} className="cursor-pointer"><X className="w-4 h-4" /></button>
                     </div>
                   )}
 
                   {adminFilter && (
-                    <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                      <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-                        <h3 className="font-semibold text-slate-800 capitalize">
-                          {adminFilter === 'all'
-                            ? `All Employees (${filteredList.length})`
-                            : adminFilter === 'present'
-                            ? `Present Today (${filteredList.length})`
-                            : adminFilter === 'absent'
-                            ? `Absent / Not Checked In Today (${filteredList.length})`
-                            : `${adminFilter} List (${filteredList.length})`}
-                        </h3>
+                    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+                      <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+                        <div>
+                          <h3 className="font-semibold text-slate-900 text-sm">
+                            {adminFilter === 'all'
+                              ? 'All Employees'
+                              : adminFilter === 'present'
+                              ? 'Present Today'
+                              : adminFilter === 'absent'
+                              ? 'Absent / Not Checked In Today'
+                              : `${adminFilter} Members`}
+                          </h3>
+                          <p className="text-xs text-slate-500">
+                            Showing {filteredList.length} record{filteredList.length !== 1 ? 's' : ''}
+                          </p>
+                        </div>
                         <button
                           type="button"
                           onClick={() => setAdminFilter(null)}
-                          className="text-xs text-slate-500 hover:text-slate-800 cursor-pointer flex items-center gap-1"
+                          className="text-xs font-medium text-slate-500 hover:text-slate-800 bg-white border border-slate-200 px-2.5 py-1 rounded-lg cursor-pointer flex items-center gap-1"
                         >
                           <X className="w-3.5 h-3.5" /> Close
                         </button>
                       </div>
                       <div className="overflow-x-auto">
                         <table className="w-full text-sm text-left">
-                          <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                          <thead className="bg-slate-50/80 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-100">
                             <tr>
-                              <th className="px-5 py-3 font-medium">Name</th>
-                              <th className="px-5 py-3 font-medium">Department</th>
-                              <th className="px-5 py-3 font-medium">Role</th>
-                              <th className="px-5 py-3 font-medium">Today</th>
-                              <th className="px-5 py-3 font-medium">Team Leader</th>
-                              <th className="px-5 py-3 font-medium text-right">Admin Actions</th>
+                              <th className="px-6 py-3 font-semibold">Employee</th>
+                              <th className="px-5 py-3 font-semibold">Department</th>
+                              <th className="px-5 py-3 font-semibold">Role</th>
+                              <th className="px-5 py-3 font-semibold">Today</th>
+                              <th className="px-5 py-3 font-semibold">Team Leader</th>
+                              <th className="px-6 py-3 font-semibold text-right">Actions</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
-                            {filteredList.map((emp) => (
-                              <tr key={emp.employeeId} className="hover:bg-slate-50">
-                                <td className="px-5 py-3">
-                                  <p className="font-medium text-slate-800">{emp.fullName}</p>
-                                  <p className="text-xs text-slate-500">{emp.email}</p>
-                                </td>
-                                <td className="px-5 py-3 text-slate-600 text-xs">
-                                  {emp.department} ({emp.designation})
-                                </td>
-                                <td className="px-5 py-3">
-                                  <span className="text-xs font-medium bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-full">
-                                    {emp.role?.roleName}
-                                  </span>
-                                </td>
-                                <td className="px-5 py-3">
-                                  <span
-                                    className={`text-xs font-medium px-2.5 py-1 rounded-full ${
-                                      emp.todayStatus === 'Absent'
-                                        ? 'bg-rose-50 text-rose-700'
-                                        : 'bg-emerald-50 text-emerald-700'
-                                    }`}
-                                  >
-                                    {emp.todayStatus}
-                                  </span>
-                                </td>
-                                <td className="px-5 py-3">
-                                  {emp.role?.roleName === 'Employee' ? (
-                                    <select
-                                      value={emp.teamLeaderId || ''}
-                                      onChange={(e) => handleAdminAssignTeamLeader(emp.employeeId, e.target.value)}
-                                      className="px-2 py-1 border border-slate-300 rounded-md text-xs bg-white text-slate-800"
-                                    >
-                                      <option value="">Unassigned</option>
-                                      {teamLeaders.map((tl) => (
-                                        <option key={tl.employeeId} value={tl.employeeId}>
-                                          {tl.fullName}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  ) : (
-                                    <span className="text-xs text-slate-400">—</span>
-                                  )}
-                                </td>
-                                <td className="px-5 py-3 text-right">
-                                  <div className="inline-flex items-center gap-2">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleAdminToggleStatus(emp)}
-                                      title={emp.status === 'Active' ? 'Set Inactive' : 'Set Active'}
-                                      className={`px-2 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1 cursor-pointer ${
-                                        emp.status === 'Active'
-                                          ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
-                                          : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                            {filteredList.map((emp) => {
+                              const rName = emp.role?.roleName || 'Employee';
+                              const theme = roleTheme[rName] || roleTheme.Employee;
+                              const isAbsent = emp.todayStatus === 'Absent';
+                              return (
+                                <tr key={emp.employeeId} className="hover:bg-indigo-50/30 transition-colors">
+                                  <td className="px-6 py-3.5">
+                                    <div className="flex items-center gap-3">
+                                      <div className={`w-9 h-9 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${theme.avatar}`}>
+                                        {getInitials(emp.fullName)}
+                                      </div>
+                                      <div>
+                                        <p className="font-semibold text-slate-900 leading-tight">{emp.fullName}</p>
+                                        <p className="text-xs text-slate-500 mt-0.5">{emp.email}</p>
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className="px-5 py-3.5">
+                                    <p className="text-xs font-medium text-slate-800">{emp.department}</p>
+                                    <p className="text-[11px] text-slate-500">{emp.designation}</p>
+                                  </td>
+                                  <td className="px-5 py-3.5">
+                                    <span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full border ${theme.badge}`}>
+                                      <span className={`w-1.5 h-1.5 rounded-full ${theme.dot}`} />
+                                      {rName}
+                                    </span>
+                                  </td>
+                                  <td className="px-5 py-3.5">
+                                    <span
+                                      className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ${
+                                        isAbsent
+                                          ? 'bg-rose-50 text-rose-700'
+                                          : 'bg-emerald-50 text-emerald-700'
                                       }`}
                                     >
-                                      <Power className="w-3.5 h-3.5" />
-                                      {emp.status === 'Active' ? 'Deactivate' : 'Activate'}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleAdminDelete(emp)}
-                                      title="Delete Employee"
-                                      className="text-rose-600 hover:text-rose-800 p-1 cursor-pointer"
-                                    >
-                                      <Trash2 className="w-4 h-4" />
-                                    </button>
-                                  </div>
-                                </td>
-                              </tr>
-                            ))}
+                                      <span className={`w-1.5 h-1.5 rounded-full ${isAbsent ? 'bg-rose-500' : 'bg-emerald-500'}`} />
+                                      {emp.todayStatus}
+                                    </span>
+                                  </td>
+                                  <td className="px-5 py-3.5">
+                                    {rName === 'Employee' ? (
+                                      <select
+                                        value={emp.teamLeaderId || ''}
+                                        onChange={(e) => handleAdminAssignTeamLeader(emp.employeeId, e.target.value)}
+                                        className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                                      >
+                                        <option value="">Unassigned</option>
+                                        {teamLeaders.map((tl) => (
+                                          <option key={tl.employeeId} value={tl.employeeId}>
+                                            {tl.fullName}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    ) : (
+                                      <span className="text-xs text-slate-400">—</span>
+                                    )}
+                                  </td>
+                                  <td className="px-6 py-3.5 text-right">
+                                    <div className="inline-flex items-center gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleAdminToggleStatus(emp)}
+                                        title={emp.status === 'Active' ? 'Set Inactive' : 'Set Active'}
+                                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition cursor-pointer ${
+                                          emp.status === 'Active'
+                                            ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                                            : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                        }`}
+                                      >
+                                        <Power className="w-3.5 h-3.5" />
+                                        {emp.status === 'Active' ? 'Deactivate' : 'Activate'}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleAdminDelete(emp)}
+                                        title="Delete Employee"
+                                        className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 p-1.5 rounded-lg transition cursor-pointer"
+                                      >
+                                        <Trash2 className="w-4 h-4" />
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
                             {filteredList.length === 0 && (
                               <tr>
-                                <td colSpan="6" className="px-5 py-6 text-center text-slate-500 text-sm">
-                                  No employees found for this filter.
+                                <td colSpan="6" className="px-6 py-10 text-center text-slate-500 text-sm">
+                                  No employees match this filter.
                                 </td>
                               </tr>
                             )}

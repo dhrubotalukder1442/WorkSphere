@@ -1,7 +1,26 @@
 import { useEffect, useState } from 'react';
-import { UserPlus, Trash2, MapPin, Save, Crosshair } from 'lucide-react';
+import { UserPlus, Trash2, MapPin, Save, Crosshair, Users, Search } from 'lucide-react';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
+
+function getInitials(name = '') {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((n) => n[0]?.toUpperCase() || '')
+    .join('') || 'U';
+}
+
+const roleTheme = {
+  Admin: { badge: 'bg-slate-100 text-slate-800 border-slate-200', dot: 'bg-slate-700', avatar: 'bg-slate-800 text-white' },
+  'HR Manager': { badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', dot: 'bg-emerald-500', avatar: 'bg-emerald-600 text-white' },
+  'Team Leader': { badge: 'bg-amber-50 text-amber-700 border-amber-200', dot: 'bg-amber-500', avatar: 'bg-amber-500 text-white' },
+  Employee: { badge: 'bg-indigo-50 text-indigo-700 border-indigo-200', dot: 'bg-indigo-500', avatar: 'bg-indigo-600 text-white' },
+};
+
+const inputClass =
+  'w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50/70 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition';
 
 export default function AdminPanel({ showGpsOnly = false }) {
   const { user } = useAuth();
@@ -10,6 +29,7 @@ export default function AdminPanel({ showGpsOnly = false }) {
 
   const [employees, setEmployees] = useState([]);
   const [roles, setRoles] = useState([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const [gps, setGps] = useState({ officeName: '', latitude: '', longitude: '', radiusMeters: 50 });
   const [form, setForm] = useState({
     fullName: '',
@@ -45,10 +65,18 @@ export default function AdminPanel({ showGpsOnly = false }) {
     loadData();
   }, []);
 
-  // Filter employees who have the Team Leader role for dropdown options
   const teamLeaders = employees.filter((e) => e.role?.roleName === 'Team Leader');
+  const filteredEmployees = employees.filter((emp) => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      emp.fullName.toLowerCase().includes(q) ||
+      emp.email.toLowerCase().includes(q) ||
+      (emp.department || '').toLowerCase().includes(q) ||
+      (emp.role?.roleName || '').toLowerCase().includes(q)
+    );
+  });
 
-  // Create a new employee in PostgreSQL
   const handleCreateEmployee = async (e) => {
     e.preventDefault();
     setMessage('');
@@ -74,7 +102,6 @@ export default function AdminPanel({ showGpsOnly = false }) {
     }
   };
 
-  // Assign or change an existing employee's Team Leader directly from the table
   const handleTeamLeaderChange = async (employeeId, newTeamLeaderId) => {
     setMessage('');
     setError('');
@@ -89,7 +116,6 @@ export default function AdminPanel({ showGpsOnly = false }) {
     }
   };
 
-  // Delete employee (Admin only)
   const handleDelete = async (id) => {
     if (!window.confirm('Delete this employee record?')) return;
     try {
@@ -101,7 +127,6 @@ export default function AdminPanel({ showGpsOnly = false }) {
     }
   };
 
-  // Save updated Office GPS coordinates & 50m radius
   const handleSaveGps = async (e) => {
     e.preventDefault();
     setMessage('');
@@ -114,7 +139,6 @@ export default function AdminPanel({ showGpsOnly = false }) {
     }
   };
 
-  // Fill form with current browser GPS coordinates for easy testing
   const fillCurrentLocation = () => {
     if (!navigator.geolocation) {
       setError('Geolocation is not supported by your browser.');
@@ -134,225 +158,282 @@ export default function AdminPanel({ showGpsOnly = false }) {
 
   return (
     <div className="space-y-6">
+      {/* Page Header Banner */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 shadow-md">
+        <div className="relative z-10 flex items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center">
+            {showGpsOnly ? <MapPin className="w-6 h-6 text-sky-300" /> : <Users className="w-6 h-6 text-indigo-300" />}
+          </div>
+          <div>
+            <h3 className="text-xl font-bold tracking-tight">
+              {showGpsOnly ? 'Office GPS & Geofence Settings' : 'Employees & Role Management'}
+            </h3>
+            <p className="text-sm text-slate-300 mt-0.5">
+              {showGpsOnly
+                ? 'Configure Head Office coordinates and the Haversine attendance radius.'
+                : 'Create accounts, assign RBAC roles, and organize employees under Team Leaders.'}
+            </p>
+          </div>
+        </div>
+        <div className="absolute -right-8 -top-8 w-36 h-36 bg-indigo-500/20 rounded-full blur-2xl" />
+      </div>
+
       {message && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-lg text-sm">
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl text-sm font-medium">
           {message}
         </div>
       )}
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg text-sm">
+        <div className="bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-xl text-sm font-medium">
           {error}
         </div>
       )}
 
       {/* Office GPS Calibration Form (Admin Only) */}
       {isAdmin && showGpsOnly && (
-        <form onSubmit={handleSaveGps} className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="font-semibold text-slate-800 flex items-center gap-2">
-              <MapPin className="w-5 h-5 text-indigo-600" />
-              Office GPS & 50m Radius Configuration
-            </h3>
+        <form onSubmit={handleSaveGps} className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h4 className="font-semibold text-slate-900">Head Office Coordinates</h4>
+              <p className="text-xs text-slate-500 mt-0.5">Employees must check in within the allowed radius.</p>
+            </div>
             <button
               type="button"
               onClick={fillCurrentLocation}
-              className="flex items-center gap-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg cursor-pointer"
+              className="inline-flex items-center gap-2 text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-4 py-2 rounded-xl transition cursor-pointer"
             >
-              <Crosshair className="w-3.5 h-3.5" /> Use My Current GPS
+              <Crosshair className="w-4 h-4" /> Use My Current GPS
             </button>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <input
-              type="text"
-              required
-              placeholder="Office Name"
-              value={gps.officeName}
-              onChange={(e) => setGps({ ...gps, officeName: e.target.value })}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-900"
-            />
-            <input
-              type="number"
-              step="any"
-              required
-              placeholder="Latitude"
-              value={gps.latitude}
-              onChange={(e) => setGps({ ...gps, latitude: e.target.value })}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-900"
-            />
-            <input
-              type="number"
-              step="any"
-              required
-              placeholder="Longitude"
-              value={gps.longitude}
-              onChange={(e) => setGps({ ...gps, longitude: e.target.value })}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-900"
-            />
-            <input
-              type="number"
-              required
-              placeholder="Radius (m)"
-              value={gps.radiusMeters}
-              onChange={(e) => setGps({ ...gps, radiusMeters: e.target.value })}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-900"
-            />
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-600">Office Name</label>
+              <input
+                type="text"
+                required
+                placeholder="Head Office"
+                value={gps.officeName}
+                onChange={(e) => setGps({ ...gps, officeName: e.target.value })}
+                className={inputClass}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-600">Latitude</label>
+              <input
+                type="number"
+                step="any"
+                required
+                placeholder="23.8759"
+                value={gps.latitude}
+                onChange={(e) => setGps({ ...gps, latitude: e.target.value })}
+                className={inputClass}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-600">Longitude</label>
+              <input
+                type="number"
+                step="any"
+                required
+                placeholder="90.3795"
+                value={gps.longitude}
+                onChange={(e) => setGps({ ...gps, longitude: e.target.value })}
+                className={inputClass}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-600">Allowed Radius (meters)</label>
+              <input
+                type="number"
+                required
+                placeholder="50"
+                value={gps.radiusMeters}
+                onChange={(e) => setGps({ ...gps, radiusMeters: e.target.value })}
+                className={inputClass}
+              />
+            </div>
           </div>
-          <button
-            type="submit"
-            className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg cursor-pointer"
-          >
-            <Save className="w-4 h-4" /> Save GPS Settings
-          </button>
+
+          <div className="pt-1">
+            <button
+              type="submit"
+              className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-5 py-2.5 rounded-xl shadow-sm transition cursor-pointer"
+            >
+              <Save className="w-4 h-4" /> Save GPS Settings
+            </button>
+          </div>
         </form>
       )}
 
       {/* Add Employee Form (Admin Only) */}
       {isAdmin && !showGpsOnly && (
-        <form onSubmit={handleCreateEmployee} className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-          <h3 className="font-semibold text-slate-800 flex items-center gap-2">
-            <UserPlus className="w-5 h-5 text-indigo-600" />
-            Add New Employee
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <input
-              type="text"
-              required
-              placeholder="Full Name"
-              value={form.fullName}
-              onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-900"
-            />
-            <input
-              type="email"
-              required
-              placeholder="Work Email"
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-900"
-            />
-            <input
-              type="password"
-              required
-              placeholder="Temporary Password"
-              value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-900"
-            />
-            <input
-              type="text"
-              required
-              placeholder="Department (e.g. Engineering)"
-              value={form.department}
-              onChange={(e) => setForm({ ...form, department: e.target.value })}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-900"
-            />
-            <input
-              type="text"
-              required
-              placeholder="Designation (e.g. Software Engineer)"
-              value={form.designation}
-              onChange={(e) => setForm({ ...form, designation: e.target.value })}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-900"
-            />
-            <select
-              value={form.roleId}
-              onChange={(e) => setForm({ ...form, roleId: e.target.value })}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-900"
-            >
-              {roles.map((r) => (
-                <option key={r.roleId} value={r.roleId}>{r.roleName}</option>
-              ))}
-            </select>
-            <select
-              value={form.teamLeaderId}
-              onChange={(e) => setForm({ ...form, teamLeaderId: e.target.value })}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-900"
-            >
-              <option value="">No Team Leader (Optional)</option>
-              {teamLeaders.map((tl) => (
-                <option key={tl.employeeId} value={tl.employeeId}>
-                  Team Leader: {tl.fullName}
-                </option>
-              ))}
-            </select>
+        <form onSubmit={handleCreateEmployee} className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 space-y-5">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <UserPlus className="w-4 h-4" />
+            </div>
+            <div>
+              <h4 className="font-semibold text-slate-900">Add New Employee</h4>
+              <p className="text-xs text-slate-500">Passwords are encrypted with bcrypt before saving.</p>
+            </div>
           </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-600">Full Name</label>
+              <input type="text" required placeholder="e.g. Rahim Uddin" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className={inputClass} />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-600">Work Email</label>
+              <input type="email" required placeholder="name@worksphere.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={inputClass} />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-600">Temporary Password</label>
+              <input type="password" required placeholder="••••••••" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className={inputClass} />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-600">Department</label>
+              <input type="text" required placeholder="e.g. Engineering" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} className={inputClass} />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-600">Designation</label>
+              <input type="text" required placeholder="e.g. Software Engineer" value={form.designation} onChange={(e) => setForm({ ...form, designation: e.target.value })} className={inputClass} />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-600">Role</label>
+              <select value={form.roleId} onChange={(e) => setForm({ ...form, roleId: e.target.value })} className={inputClass}>
+                {roles.map((r) => (
+                  <option key={r.roleId} value={r.roleId}>{r.roleName}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1 md:col-span-2 lg:col-span-1">
+              <label className="text-xs font-semibold text-slate-600">Assign Team Leader (Optional)</label>
+              <select value={form.teamLeaderId} onChange={(e) => setForm({ ...form, teamLeaderId: e.target.value })} className={inputClass}>
+                <option value="">No Team Leader</option>
+                {teamLeaders.map((tl) => (
+                  <option key={tl.employeeId} value={tl.employeeId}>
+                    {tl.fullName}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
           <button
             type="submit"
-            className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-5 py-2 rounded-lg cursor-pointer"
+            className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-5 py-2.5 rounded-xl shadow-sm transition cursor-pointer"
           >
-            Create Employee
+            <UserPlus className="w-4 h-4" /> Create Employee
           </button>
         </form>
       )}
 
       {/* Employee Directory Table */}
       {!showGpsOnly && (
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200">
-            <h3 className="font-semibold text-slate-800">Employee Directory ({employees.length})</h3>
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+          <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/60 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h4 className="font-semibold text-slate-900">Employee Directory</h4>
+              <p className="text-xs text-slate-500">{filteredEmployees.length} of {employees.length} shown</p>
+            </div>
+            <div className="relative w-full sm:w-64">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Search employee or role..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+              />
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
-              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <thead className="bg-slate-50/80 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-100">
                 <tr>
-                  <th className="px-6 py-3 font-medium">Name</th>
-                  <th className="px-6 py-3 font-medium">Email</th>
-                  <th className="px-6 py-3 font-medium">Department</th>
-                  <th className="px-6 py-3 font-medium">Role</th>
-                  <th className="px-6 py-3 font-medium">Team Leader</th>
-                  <th className="px-6 py-3 font-medium">Status</th>
-                  {isAdmin && <th className="px-6 py-3 font-medium text-right">Action</th>}
+                  <th className="px-6 py-3 font-semibold">Employee</th>
+                  <th className="px-5 py-3 font-semibold">Department</th>
+                  <th className="px-5 py-3 font-semibold">Role</th>
+                  <th className="px-5 py-3 font-semibold">Team Leader</th>
+                  <th className="px-5 py-3 font-semibold">Status</th>
+                  {isAdmin && <th className="px-6 py-3 font-semibold text-right">Action</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {employees.map((emp) => (
-                  <tr key={emp.employeeId} className="hover:bg-slate-50">
-                    <td className="px-6 py-3 font-medium text-slate-800">{emp.fullName}</td>
-                    <td className="px-6 py-3 text-slate-600">{emp.email}</td>
-                    <td className="px-6 py-3 text-slate-600">{emp.department} ({emp.designation})</td>
-                    <td className="px-6 py-3">
-                      <span className="text-xs font-medium bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-full">
-                        {emp.role?.roleName}
-                      </span>
-                    </td>
-                    <td className="px-6 py-3">
-                      {emp.role?.roleName === 'Employee' && canAssignTeam ? (
-                        <select
-                          value={emp.teamLeaderId || ''}
-                          onChange={(e) => handleTeamLeaderChange(emp.employeeId, e.target.value)}
-                          className="px-2 py-1 border border-slate-300 rounded-md text-xs bg-white text-slate-800"
-                        >
-                          <option value="">Unassigned</option>
-                          {teamLeaders.map((tl) => (
-                            <option key={tl.employeeId} value={tl.employeeId}>
-                              {tl.fullName}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <span className="text-xs text-slate-500">
-                          {emp.teamLeader?.fullName || '—'}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-6 py-3">
-                      <span className="text-xs font-medium bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full">
-                        {emp.status}
-                      </span>
-                    </td>
-                    {isAdmin && (
-                      <td className="px-6 py-3 text-right">
-                        <button
-                          onClick={() => handleDelete(emp.employeeId)}
-                          className="text-rose-600 hover:text-rose-800 p-1 cursor-pointer"
-                          title="Delete Employee"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                {filteredEmployees.map((emp) => {
+                  const rName = emp.role?.roleName || 'Employee';
+                  const theme = roleTheme[rName] || roleTheme.Employee;
+                  return (
+                    <tr key={emp.employeeId} className="hover:bg-indigo-50/30 transition-colors">
+                      <td className="px-6 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <div className={`w-9 h-9 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${theme.avatar}`}>
+                            {getInitials(emp.fullName)}
+                          </div>
+                          <div>
+                            <p className="font-semibold text-slate-900 leading-tight">{emp.fullName}</p>
+                            <p className="text-xs text-slate-500 mt-0.5">{emp.email}</p>
+                          </div>
+                        </div>
                       </td>
-                    )}
-                  </tr>
-                ))}
+                      <td className="px-5 py-3.5">
+                        <p className="text-xs font-medium text-slate-800">{emp.department}</p>
+                        <p className="text-[11px] text-slate-500">{emp.designation}</p>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full border ${theme.badge}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${theme.dot}`} />
+                          {rName}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        {rName === 'Employee' && canAssignTeam ? (
+                          <select
+                            value={emp.teamLeaderId || ''}
+                            onChange={(e) => handleTeamLeaderChange(emp.employeeId, e.target.value)}
+                            className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                          >
+                            <option value="">Unassigned</option>
+                            {teamLeaders.map((tl) => (
+                              <option key={tl.employeeId} value={tl.employeeId}>
+                                {tl.fullName}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span className="text-xs text-slate-400">
+                            {emp.teamLeader?.fullName || '—'}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <span
+                          className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ${
+                            emp.status === 'Active'
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${emp.status === 'Active' ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                          {emp.status}
+                        </span>
+                      </td>
+                      {isAdmin && (
+                        <td className="px-6 py-3.5 text-right">
+                          <button
+                            onClick={() => handleDelete(emp.employeeId)}
+                            className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 p-1.5 rounded-lg transition cursor-pointer"
+                            title="Delete Employee"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
