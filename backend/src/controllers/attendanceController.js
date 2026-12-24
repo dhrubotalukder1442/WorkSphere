@@ -18,23 +18,23 @@ async function checkIn(req, res) {
       return res.status(400).json({ error: 'GPS latitude and longitude are required.' });
     }
 
-    const office = await prisma.officeLocation.findFirst();
-    if (!office) {
-      return res.status(404).json({ error: 'Office GPS location is not configured.' });
+    const branch = await prisma.branch.findFirst();
+    if (!branch) {
+      return res.status(404).json({ error: 'Branch GPS location is not configured.' });
     }
 
     // Verify 50m proximity
     const gpsCheck = isWithinOfficeRadius(
       Number(latitude),
       Number(longitude),
-      office.latitude,
-      office.longitude,
-      office.radiusMeters
+      branch.latitude,
+      branch.longitude,
+      branch.radiusMeters
     );
 
     if (!gpsCheck.allowed) {
       return res.status(403).json({
-        error: `Out of range: You are ${gpsCheck.distanceMeters}m away from ${office.officeName} (allowed: ${office.radiusMeters}m).`,
+        error: `Out of range: You are ${gpsCheck.distanceMeters}m away from ${branch.branchName} (allowed: ${branch.radiusMeters}m).`,
         distanceMeters: gpsCheck.distanceMeters,
       });
     }
@@ -51,7 +51,7 @@ async function checkIn(req, res) {
     const record = await prisma.attendance.create({
       data: {
         employeeId,
-        locationId: office.locationId,
+        branchId: branch.branchId,
         attendanceDate: today,
         checkInTime: new Date(),
         checkInLatitude: Number(latitude),
@@ -61,7 +61,7 @@ async function checkIn(req, res) {
     });
 
     res.status(201).json({
-      message: `Checked in successfully (${gpsCheck.distanceMeters}m from office).`,
+      message: `Checked in successfully (${gpsCheck.distanceMeters}m from ${branch.branchName}).`,
       record,
     });
   } catch (error) {
@@ -79,18 +79,18 @@ async function checkOut(req, res) {
       return res.status(400).json({ error: 'GPS latitude and longitude are required.' });
     }
 
-    const office = await prisma.officeLocation.findFirst();
+    const branch = await prisma.branch.findFirst();
     const gpsCheck = isWithinOfficeRadius(
       Number(latitude),
       Number(longitude),
-      office.latitude,
-      office.longitude,
-      office.radiusMeters
+      branch.latitude,
+      branch.longitude,
+      branch.radiusMeters
     );
 
     if (!gpsCheck.allowed) {
       return res.status(403).json({
-        error: `Out of range: You are ${gpsCheck.distanceMeters}m away from ${office.officeName} (allowed: ${office.radiusMeters}m).`,
+        error: `Out of range: You are ${gpsCheck.distanceMeters}m away from ${branch.branchName} (allowed: ${branch.radiusMeters}m).`,
       });
     }
 
@@ -162,7 +162,7 @@ async function correctAttendance(req, res) {
   try {
     const attendanceId = Number(req.params.id);
     const { checkInTime, checkOutTime, reason } = req.body;
-    const editorId = req.user.employeeId;
+    const markedBy = req.user.employeeId;
 
     if (!reason || !reason.trim()) {
       return res.status(400).json({ error: 'Audit reason is required for manual corrections.' });
@@ -183,7 +183,7 @@ async function correctAttendance(req, res) {
         ? Math.round(((newOut - newIn) / (1000 * 60 * 60)) * 100) / 100
         : existing.workedHours;
 
-    // Atomically update attendance and insert permanent audit log
+    // Atomically update attendance and insert permanent manual attendance log
     const [updated] = await prisma.$transaction([
       prisma.attendance.update({
         where: { attendanceId },
@@ -194,11 +194,11 @@ async function correctAttendance(req, res) {
           status: 'Corrected',
         },
       }),
-      prisma.attendanceExceptionLog.create({
+      prisma.manualAttendance.create({
         data: {
           attendanceId,
           employeeId: existing.employeeId,
-          editorId,
+          markedBy,
           oldTime: oldTimeStr,
           newTime: newTimeStr,
           reason: reason.trim(),
@@ -212,26 +212,36 @@ async function correctAttendance(req, res) {
   }
 }
 
-// Get permanent exception audit logs (Admin & HR Manager)
+// Get permanent manual attendance audit logs (Admin & HR Manager)
 async function getExceptionLogs(req, res) {
   try {
-    const logs = await prisma.attendanceExceptionLog.findMany({
+    const logs = await prisma.manualAttendance.findMany({
       include: {
         employee: { select: { fullName: true, department: true } },
-        editor: { select: { fullName: true } },
+        marker: { select: { fullName: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
-    res.json(logs);
+
+    // Keep response keys compatible with HRPanel.jsx
+    const formatted = logs.map((log) => ({
+      ...log,
+      logId: log.manualId,
+      editorId: log.markedBy,
+      editor: log.marker,
+    }));
+
+    res.json(formatted);
   } catch (error) {
-    res.status(500).json({ error: 'Failed to fetch exception audit logs.' });
+    res.status(500).json({ error: 'Failed to fetch manual attendance logs.' });
   }
 }
-  // Manually mark attendance for an absent employee with mandatory audit reason (Admin & HR Manager)
+
+// Manually mark attendance for an absent employee with mandatory audit reason (Admin & HR Manager)
 async function markManualAttendance(req, res) {
   try {
     const { employeeId, attendanceDate, checkInTime, checkOutTime, reason } = req.body;
-    const editorId = req.user.employeeId;
+    const markedBy = req.user.employeeId;
 
     if (!employeeId || !reason || !reason.trim()) {
       return res.status(400).json({ error: 'Employee and audit reason are required.' });
@@ -250,9 +260,9 @@ async function markManualAttendance(req, res) {
       });
     }
 
-    const office = await prisma.officeLocation.findFirst();
-    if (!office) {
-      return res.status(404).json({ error: 'Office GPS location is not configured.' });
+    const branch = await prisma.branch.findFirst();
+    if (!branch) {
+      return res.status(404).json({ error: 'Branch GPS location is not configured.' });
     }
 
     const newIn = checkInTime ? new Date(checkInTime) : new Date();
@@ -262,27 +272,27 @@ async function markManualAttendance(req, res) {
         ? Math.round(((newOut - newIn) / (1000 * 60 * 60)) * 100) / 100
         : 0;
 
-    // Atomically create attendance record and permanent audit log
+    // Atomically create attendance record and manual attendance audit log
     const created = await prisma.$transaction(async (tx) => {
       const att = await tx.attendance.create({
         data: {
           employeeId: Number(employeeId),
-          locationId: office.locationId,
+          branchId: branch.branchId,
           attendanceDate: targetDate,
           checkInTime: newIn,
           checkOutTime: newOut,
-          checkInLatitude: office.latitude,
-          checkInLongitude: office.longitude,
+          checkInLatitude: branch.latitude,
+          checkInLongitude: branch.longitude,
           workedHours,
           status: 'Corrected',
         },
       });
 
-      await tx.attendanceExceptionLog.create({
+      await tx.manualAttendance.create({
         data: {
           attendanceId: att.attendanceId,
           employeeId: Number(employeeId),
-          editorId,
+          markedBy,
           oldTime: 'Absent (No Record)',
           newTime: `${newIn.toISOString()} -> ${newOut ? newOut.toISOString() : 'None'}`,
           reason: reason.trim(),
@@ -300,7 +310,6 @@ async function markManualAttendance(req, res) {
     res.status(500).json({ error: 'Failed to mark manual attendance.' });
   }
 }
-
 
 module.exports = {
   checkIn,

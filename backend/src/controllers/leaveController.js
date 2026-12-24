@@ -1,5 +1,10 @@
 const prisma = require('../config/prisma');
 
+// Helper: safely convert Prisma Json column to array
+function toArray(val) {
+  return Array.isArray(val) ? val : [];
+}
+
 // Employee submits a new leave application (FR-03)
 async function applyLeave(req, res) {
   try {
@@ -68,12 +73,25 @@ async function reviewLeave(req, res) {
       data: { status, remarks: remarks || null, approvedBy },
     });
 
-    // Send automated notification to the applicant (FR-05)
-    await prisma.notification.create({
+    // Append automated notification inside the applicant's employee row
+    const applicant = await prisma.employee.findUnique({
+      where: { employeeId: updated.employeeId },
+      select: { notifications: true },
+    });
+
+    const newNotification = {
+      notificationId: Date.now(),
+      employeeId: updated.employeeId,
+      title: `Leave Request ${status}`,
+      message: `Your ${updated.leaveType} leave request was ${status.toLowerCase()}.${remarks ? ` Remarks: ${remarks}` : ''}`,
+      isRead: false,
+      createdAt: new Date().toISOString(),
+    };
+
+    await prisma.employee.update({
+      where: { employeeId: updated.employeeId },
       data: {
-        employeeId: updated.employeeId,
-        title: `Leave Request ${status}`,
-        message: `Your ${updated.leaveType} leave request was ${status.toLowerCase()}.${remarks ? ` Remarks: ${remarks}` : ''}`,
+        notifications: [newNotification, ...toArray(applicant?.notifications)],
       },
     });
 

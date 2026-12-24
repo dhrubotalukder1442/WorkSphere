@@ -7,61 +7,50 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// 1. ROLE: Stores the 4 RBAC roles
-model Role {
-  roleId    Int        @id @default(autoincrement()) @map("role_id")
-  roleName  String     @unique @map("role_name") @db.VarChar(50)
-  employees Employee[]
-
-  @@map("roles")
-}
-
-// 2. EMPLOYEE: Stores user credentials, department, designation, and role
+// 1. EMPLOYEE: Stores user credentials, role, embedded tasks & notifications, and team hierarchy
 model Employee {
-  employeeId   Int      @id @default(autoincrement()) @map("employee_id")
-  roleId       Int      @map("role_id")
-  fullName     String   @map("full_name") @db.VarChar(120)
-  email        String   @unique @db.VarChar(150)
-  passwordHash String   @map("password_hash")
-  department   String   @db.VarChar(100)
-  designation  String   @db.VarChar(100)
-  status       String   @default("Active") @db.VarChar(20)
-  createdAt    DateTime @default(now()) @map("created_at")
+  employeeId    Int      @id @default(autoincrement()) @map("employee_id")
+  fullName      String   @map("full_name") @db.VarChar(120)
+  email         String   @unique @db.VarChar(150)
+  passwordHash  String   @map("password_hash")
+  role          String   @default("Employee") @db.VarChar(50)
+  department    String   @db.VarChar(100)
+  designation   String   @db.VarChar(100)
+  status        String   @default("Active") @db.VarChar(20)
+  tasks         Json     @default("[]")
+  notifications Json     @default("[]")
+  createdAt     DateTime @default(now()) @map("created_at")
 
-  teamLeaderId   Int?       @map("team_leader_id")
-  teamLeader     Employee?  @relation("TeamHierarchy", fields: [teamLeaderId], references: [employeeId], onDelete: SetNull)
-  teamMembers    Employee[] @relation("TeamHierarchy")
-  
-  role                  Role                     @relation(fields: [roleId], references: [roleId])
-  attendances           Attendance[]
-  exceptionLogsReceived AttendanceExceptionLog[] @relation("ExceptionEmployee")
-  exceptionLogsEdited   AttendanceExceptionLog[] @relation("ExceptionEditor")
-  leaveRequests         LeaveRequest[]           @relation("LeaveApplicant")
-  approvedLeaves        LeaveRequest[]           @relation("LeaveApprover")
-  assignedTasks         Task[]                   @relation("TaskAssignee")
-  createdTasks          Task[]                   @relation("TaskCreator")
-  notifications         Notification[]
+  teamLeaderId Int?       @map("team_leader_id")
+  teamLeader   Employee?  @relation("TeamHierarchy", fields: [teamLeaderId], references: [employeeId], onDelete: SetNull)
+  teamMembers  Employee[] @relation("TeamHierarchy")
+
+  attendances               Attendance[]
+  manualAttendancesReceived ManualAttendance[] @relation("ManualEmployee")
+  manualAttendancesMarked   ManualAttendance[] @relation("ManualMarker")
+  leaveRequests             LeaveRequest[]     @relation("LeaveApplicant")
+  approvedLeaves            LeaveRequest[]     @relation("LeaveApprover")
 
   @@map("employees")
 }
 
-// 3. OFFICE_LOCATION: Stores office GPS coordinates and 50m radius limit
-model OfficeLocation {
-  locationId   Int          @id @default(autoincrement()) @map("location_id")
-  officeName   String       @map("office_name") @db.VarChar(120)
+// 2. BRANCH: Stores branch GPS coordinates and 50m radius limit
+model Branch {
+  branchId     Int          @id @default(autoincrement()) @map("branch_id")
+  branchName   String       @map("branch_name") @db.VarChar(120)
   latitude     Float
   longitude    Float
   radiusMeters Int          @default(50) @map("radius_meters")
   attendances  Attendance[]
 
-  @@map("office_locations")
+  @@map("branches")
 }
 
-// 4. ATTENDANCE: Stores daily GPS-verified check-in and check-out logs
+// 3. ATTENDANCE: Stores daily GPS-verified check-in and check-out logs
 model Attendance {
   attendanceId     Int       @id @default(autoincrement()) @map("attendance_id")
   employeeId       Int       @map("employee_id")
-  locationId       Int       @map("location_id")
+  branchId         Int       @map("branch_id")
   attendanceDate   DateTime  @map("attendance_date") @db.Date
   checkInTime      DateTime? @map("check_in_time")
   checkOutTime     DateTime? @map("check_out_time")
@@ -70,32 +59,32 @@ model Attendance {
   workedHours      Float     @default(0) @map("worked_hours")
   status           String    @default("Present") @db.VarChar(30)
 
-  employee      Employee                 @relation(fields: [employeeId], references: [employeeId], onDelete: Cascade)
-  location      OfficeLocation           @relation(fields: [locationId], references: [locationId])
-  exceptionLogs AttendanceExceptionLog[]
+  employee          Employee           @relation(fields: [employeeId], references: [employeeId], onDelete: Cascade)
+  branch            Branch             @relation(fields: [branchId], references: [branchId])
+  manualAttendances ManualAttendance[]
 
   @@map("attendance")
 }
 
-// 5. ATTENDANCE_EXCEPTION_LOG: Permanent audit trail for manual edits
-model AttendanceExceptionLog {
-  logId        Int      @id @default(autoincrement()) @map("log_id")
+// 4. MANUAL_ATTENDANCE: Permanent audit trail for manual attendance & corrections
+model ManualAttendance {
+  manualId     Int      @id @default(autoincrement()) @map("manual_id")
   attendanceId Int      @map("attendance_id")
   employeeId   Int      @map("employee_id")
-  editorId     Int      @map("editor_id")
+  markedBy     Int      @map("marked_by")
   oldTime      String   @map("old_time") @db.VarChar(100)
   newTime      String   @map("new_time") @db.VarChar(100)
   reason       String
   createdAt    DateTime @default(now()) @map("created_at")
 
   attendance Attendance @relation(fields: [attendanceId], references: [attendanceId], onDelete: Cascade)
-  employee   Employee   @relation("ExceptionEmployee", fields: [employeeId], references: [employeeId])
-  editor     Employee   @relation("ExceptionEditor", fields: [editorId], references: [employeeId])
+  employee   Employee   @relation("ManualEmployee", fields: [employeeId], references: [employeeId])
+  marker     Employee   @relation("ManualMarker", fields: [markedBy], references: [employeeId])
 
-  @@map("attendance_exception_logs")
+  @@map("manual_attendance")
 }
 
-// 6. LEAVE_REQUEST: Stores leave applications and approval outcomes
+// 5. LEAVE_REQUEST: Stores leave applications and approval outcomes
 model LeaveRequest {
   leaveId    Int      @id @default(autoincrement()) @map("leave_id")
   employeeId Int      @map("employee_id")
@@ -112,36 +101,4 @@ model LeaveRequest {
   approver Employee? @relation("LeaveApprover", fields: [approvedBy], references: [employeeId])
 
   @@map("leave_requests")
-}
-
-// 7. TASK: Stores assigned tasks, priorities, deadlines, and statuses
-model Task {
-  taskId      Int      @id @default(autoincrement()) @map("task_id")
-  assignedTo  Int      @map("assigned_to")
-  createdBy   Int      @map("created_by")
-  title       String   @db.VarChar(200)
-  description String?
-  priority    String   @default("Medium") @db.VarChar(20)
-  dueDate     DateTime @map("due_date") @db.Date
-  status      String   @default("Pending") @db.VarChar(30)
-  createdAt   DateTime @default(now()) @map("created_at")
-
-  assignee Employee @relation("TaskAssignee", fields: [assignedTo], references: [employeeId], onDelete: Cascade)
-  creator  Employee @relation("TaskCreator", fields: [createdBy], references: [employeeId])
-
-  @@map("tasks")
-}
-
-// 8. NOTIFICATION: Stores automated alerts for tasks, leaves, and deadlines
-model Notification {
-  notificationId Int      @id @default(autoincrement()) @map("notification_id")
-  employeeId     Int      @map("employee_id")
-  title          String   @db.VarChar(150)
-  message        String
-  isRead         Boolean  @default(false) @map("is_read")
-  createdAt      DateTime @default(now()) @map("created_at")
-
-  employee Employee @relation(fields: [employeeId], references: [employeeId], onDelete: Cascade)
-
-  @@map("notifications")
 }

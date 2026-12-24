@@ -13,7 +13,6 @@ async function login(req, res) {
 
     const employee = await prisma.employee.findUnique({
       where: { email },
-      include: { role: true },
     });
 
     if (!employee) {
@@ -21,9 +20,9 @@ async function login(req, res) {
     }
 
     // Ensure the selected login role matches the employee's assigned role
-    if (role && employee.role.roleName !== role) {
+    if (role && employee.role !== role) {
       return res.status(403).json({
-        error: `Role mismatch. This account is assigned as ${employee.role.roleName}.`,
+        error: `Role mismatch. This account is assigned as ${employee.role}.`,
       });
     }
 
@@ -38,8 +37,7 @@ async function login(req, res) {
 
     const payload = {
       employeeId: employee.employeeId,
-      roleId: employee.roleId,
-      roleName: employee.role.roleName,
+      roleName: employee.role,
       fullName: employee.fullName,
     };
 
@@ -53,7 +51,7 @@ async function login(req, res) {
         email: employee.email,
         department: employee.department,
         designation: employee.designation,
-        roleName: employee.role.roleName,
+        roleName: employee.role,
       },
     });
   } catch (error) {

@@ -5,29 +5,19 @@ require('dotenv').config();
 const prisma = new PrismaClient();
 
 async function main() {
-  // 1. Seed the 4 RBAC roles
-  const roles = ['Admin', 'HR Manager', 'Team Leader', 'Employee'];
-  for (const roleName of roles) {
-    await prisma.role.upsert({
-      where: { roleName },
-      update: {},
-      create: { roleName },
-    });
-  }
-
-  // 2. Seed default Head Office GPS location (50m radius)
-  await prisma.officeLocation.upsert({
-    where: { locationId: 1 },
+  // 1. Seed default Head Office branch GPS location (50m radius)
+  await prisma.branch.upsert({
+    where: { branchId: 1 },
     update: {},
     create: {
-      officeName: 'Head Office',
+      branchName: 'Head Office',
       latitude: 23.8103,
       longitude: 90.4125,
       radiusMeters: 50,
     },
   });
 
-  // 3. Seed Admin user from .env (keeps credentials out of Git)
+  // 2. Seed Admin user from .env (keeps credentials out of Git)
   const adminEmail = process.env.ADMIN_EMAIL;
   const adminPassword = process.env.ADMIN_PASSWORD;
 
@@ -36,24 +26,25 @@ async function main() {
     return;
   }
 
-  const adminRole = await prisma.role.findUnique({ where: { roleName: 'Admin' } });
   const hashedPassword = await bcrypt.hash(adminPassword, 10);
 
   await prisma.employee.upsert({
     where: { email: adminEmail },
-    update: { passwordHash: hashedPassword },
+    update: { passwordHash: hashedPassword, role: 'Admin' },
     create: {
-      roleId: adminRole.roleId,
       fullName: 'System Admin',
       email: adminEmail,
       passwordHash: hashedPassword,
+      role: 'Admin',
       department: 'Administration',
       designation: 'Super Admin',
       status: 'Active',
+      tasks: [],
+      notifications: [],
     },
   });
 
-  console.log(`Seed completed: Roles, Office Location, and Admin (${adminEmail}) created.`);
+  console.log(`Seed completed: Head Office Branch and Admin (${adminEmail}) created.`);
 }
 
 main()

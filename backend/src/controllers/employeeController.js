@@ -1,6 +1,36 @@
 const bcrypt = require('bcryptjs');
 const prisma = require('../config/prisma');
 
+// Static RBAC role definitions (no separate roles table needed)
+const ROLES = [
+  { roleId: 1, roleName: 'Admin' },
+  { roleId: 2, roleName: 'HR Manager' },
+  { roleId: 3, roleName: 'Team Leader' },
+  { roleId: 4, roleName: 'Employee' },
+];
+
+function getRoleMeta(roleName) {
+  return ROLES.find((r) => r.roleName === roleName) || { roleId: 4, roleName: roleName || 'Employee' };
+}
+
+function resolveRoleName(roleId, roleName) {
+  if (roleName) return roleName;
+  const match = ROLES.find((r) => r.roleId === Number(roleId));
+  return match ? match.roleName : null;
+}
+
+// Strip sensitive/heavy fields & keep frontend-compatible role object shape
+function formatEmployee(emp) {
+  const { passwordHash, tasks, notifications, role, ...rest } = emp;
+  const roleMeta = getRoleMeta(role);
+  return {
+    ...rest,
+    roleId: roleMeta.roleId,
+    roleName: roleMeta.roleName,
+    role: roleMeta,
+  };
+}
+
 // Get employees with role & teamLeader details
 // Team Leaders only see employees assigned under them
 async function getAllEmployees(req, res) {
@@ -13,7 +43,6 @@ async function getAllEmployees(req, res) {
     const employees = await prisma.employee.findMany({
       where: whereClause,
       include: {
-        role: true,
         teamLeader: {
           select: { employeeId: true, fullName: true },
         },
@@ -21,9 +50,7 @@ async function getAllEmployees(req, res) {
       orderBy: { employeeId: 'asc' },
     });
 
-    // Strip passwordHash before returning data
-    const safeEmployees = employees.map(({ passwordHash, ...emp }) => emp);
-    res.json(safeEmployees);
+    res.json(employees.map(formatEmployee));
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch employees.' });
   }
@@ -32,9 +59,10 @@ async function getAllEmployees(req, res) {
 // Create a new employee account (Admin only)
 async function createEmployee(req, res) {
   try {
-    const { fullName, email, password, department, designation, roleId, teamLeaderId } = req.body;
+    const { fullName, email, password, department, designation, roleId, role, teamLeaderId } = req.body;
+    const resolvedRole = resolveRoleName(roleId, role);
 
-    if (!fullName || !email || !password || !department || !designation || !roleId) {
+    if (!fullName || !email || !password || !department || !designation || !resolvedRole) {
       return res.status(400).json({ error: 'All fields are required.' });
     }
 
@@ -52,18 +80,18 @@ async function createEmployee(req, res) {
         passwordHash,
         department,
         designation,
-        roleId: Number(roleId),
+        role: resolvedRole,
         teamLeaderId: teamLeaderId ? Number(teamLeaderId) : null,
         status: 'Active',
+        tasks: [],
+        notifications: [],
       },
       include: {
-        role: true,
         teamLeader: { select: { employeeId: true, fullName: true } },
       },
     });
 
-    const { passwordHash: _, ...safeEmployee } = newEmployee;
-    res.status(201).json(safeEmployee);
+    res.status(201).json(formatEmployee(newEmployee));
   } catch (error) {
     res.status(500).json({ error: 'Failed to create employee.' });
   }
@@ -73,12 +101,14 @@ async function createEmployee(req, res) {
 async function updateEmployee(req, res) {
   try {
     const employeeId = Number(req.params.id);
-    const { fullName, department, designation, roleId, status, teamLeaderId } = req.body;
+    const { fullName, department, designation, roleId, role, status, teamLeaderId } = req.body;
 
     // Prevent assigning an employee as their own team leader
     if (teamLeaderId && Number(teamLeaderId) === employeeId) {
       return res.status(400).json({ error: 'An employee cannot be their own team leader.' });
     }
+
+    const resolvedRole = roleId || role ? resolveRoleName(roleId, role) : undefined;
 
     const updated = await prisma.employee.update({
       where: { employeeId },
@@ -86,7 +116,7 @@ async function updateEmployee(req, res) {
         fullName,
         department,
         designation,
-        roleId: roleId ? Number(roleId) : undefined,
+        role: resolvedRole || undefined,
         status,
         teamLeaderId:
           teamLeaderId === '' || teamLeaderId === null
@@ -96,13 +126,11 @@ async function updateEmployee(req, res) {
             : undefined,
       },
       include: {
-        role: true,
         teamLeader: { select: { employeeId: true, fullName: true } },
       },
     });
 
-    const { passwordHash: _, ...safeEmployee } = updated;
-    res.json(safeEmployee);
+    res.json(formatEmployee(updated));
   } catch (error) {
     res.status(500).json({ error: 'Failed to update employee.' });
   }
@@ -119,44 +147,48 @@ async function deleteEmployee(req, res) {
   }
 }
 
-// Fetch all 4 RBAC roles for dropdown selection
+// Return the 4 RBAC roles for dropdown selection
 async function getRoles(req, res) {
-  try {
-    const roles = await prisma.role.findMany({ orderBy: { roleId: 'asc' } });
-    res.json(roles);
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to fetch roles.' });
-  }
+  res.json(ROLES);
 }
 
-// Get configured Office GPS location & 50m radius
+// Get configured Branch GPS location & 50m radius
 async function getOfficeLocation(req, res) {
   try {
-    const location = await prisma.officeLocation.findFirst();
-    res.json(location);
+    const branch = await prisma.branch.findFirst();
+    if (!branch) return res.json(null);
+    res.json({
+      ...branch,
+      locationId: branch.branchId,
+      officeName: branch.branchName,
+    });
   } catch (error) {
-    res.status(500).json({ error: 'Failed to fetch office location.' });
+    res.status(500).json({ error: 'Failed to fetch branch location.' });
   }
 }
 
-// Update Office GPS coordinates & allowed radius (Admin only)
+// Update Branch GPS coordinates & allowed radius (Admin only)
 async function updateOfficeLocation(req, res) {
   try {
-    const { officeName, latitude, longitude, radiusMeters } = req.body;
-    const existing = await prisma.officeLocation.findFirst();
+    const { branchName, officeName, latitude, longitude, radiusMeters } = req.body;
+    const existing = await prisma.branch.findFirst();
 
-    const updated = await prisma.officeLocation.update({
-      where: { locationId: existing.locationId },
+    const updated = await prisma.branch.update({
+      where: { branchId: existing.branchId },
       data: {
-        officeName,
+        branchName: branchName || officeName || existing.branchName,
         latitude: Number(latitude),
         longitude: Number(longitude),
         radiusMeters: Number(radiusMeters),
       },
     });
-    res.json(updated);
+    res.json({
+      ...updated,
+      locationId: updated.branchId,
+      officeName: updated.branchName,
+    });
   } catch (error) {
-    res.status(500).json({ error: 'Failed to update office GPS settings.' });
+    res.status(500).json({ error: 'Failed to update branch GPS settings.' });
   }
 }
 
@@ -168,26 +200,38 @@ async function getDashboardStats(req, res) {
     const empId = req.user.employeeId;
 
     const [
+      allEmployeesForTasks,
       totalEmployees,
       presentToday,
       pendingLeaves,
-      pendingTasks,
-      completedTasks,
-      myPendingTasks,
-      myCompletedTasks,
       myTodayAttendance,
-      office,
+      branch,
     ] = await Promise.all([
+      prisma.employee.findMany({ select: { employeeId: true, tasks: true } }),
       prisma.employee.count({ where: { status: 'Active' } }),
       prisma.attendance.count({ where: { attendanceDate: today } }),
       prisma.leaveRequest.count({ where: { status: 'Pending' } }),
-      prisma.task.count({ where: { status: { in: ['Pending', 'In Progress'] } } }),
-      prisma.task.count({ where: { status: { in: ['Completed', 'Approved'] } } }),
-      prisma.task.count({ where: { assignedTo: empId, status: { in: ['Pending', 'In Progress'] } } }),
-      prisma.task.count({ where: { assignedTo: empId, status: { in: ['Completed', 'Approved'] } } }),
       prisma.attendance.findFirst({ where: { employeeId: empId, attendanceDate: today } }),
-      prisma.officeLocation.findFirst(),
+      prisma.branch.findFirst(),
     ]);
+
+    let pendingTasks = 0;
+    let completedTasks = 0;
+    let myPendingTasks = 0;
+    let myCompletedTasks = 0;
+
+    for (const emp of allEmployeesForTasks) {
+      const taskList = Array.isArray(emp.tasks) ? emp.tasks : [];
+      for (const t of taskList) {
+        if (t.status === 'Pending' || t.status === 'In Progress') {
+          pendingTasks++;
+          if (emp.employeeId === empId) myPendingTasks++;
+        } else if (t.status === 'Completed' || t.status === 'Approved') {
+          completedTasks++;
+          if (emp.employeeId === empId) myCompletedTasks++;
+        }
+      }
+    }
 
     let myTodayStatus = 'Not Checked In';
     if (myTodayAttendance?.checkOutTime) myTodayStatus = 'Checked Out';
@@ -203,12 +247,13 @@ async function getDashboardStats(req, res) {
       myPendingTasks,
       myCompletedTasks,
       myTodayStatus,
-      radiusMeters: office?.radiusMeters || 50,
+      radiusMeters: branch?.radiusMeters || 50,
     });
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch dashboard stats.' });
   }
 }
+
 // Detailed Admin overview: role-wise counts + Present/Absent/All lists for today
 async function getAdminOverviewDetails(req, res) {
   try {
@@ -218,25 +263,23 @@ async function getAdminOverviewDetails(req, res) {
     const [employees, todayAttendances] = await Promise.all([
       prisma.employee.findMany({
         include: {
-          role: true,
           teamLeader: { select: { employeeId: true, fullName: true } },
         },
-        orderBy: [{ roleId: 'asc' }, { employeeId: 'asc' }],
+        orderBy: { employeeId: 'asc' },
       }),
       prisma.attendance.findMany({
         where: { attendanceDate: today },
       }),
     ]);
 
-    // Map attendance by employeeId for fast lookup
     const attendanceMap = new Map();
     todayAttendances.forEach((att) => attendanceMap.set(att.employeeId, att));
 
-    // Strip passwordHash & attach today's attendance status
-    const enrichedEmployees = employees.map(({ passwordHash, ...emp }) => {
+    const enrichedEmployees = employees.map((emp) => {
+      const safe = formatEmployee(emp);
       const att = attendanceMap.get(emp.employeeId) || null;
       return {
-        ...emp,
+        ...safe,
         todayAttendance: att,
         todayStatus: att
           ? att.checkOutTime
@@ -246,7 +289,6 @@ async function getAdminOverviewDetails(req, res) {
       };
     });
 
-    // Count employees per role
     const roleCounts = enrichedEmployees.reduce((acc, emp) => {
       const rName = emp.role?.roleName || 'Unknown';
       acc[rName] = (acc[rName] || 0) + 1;
