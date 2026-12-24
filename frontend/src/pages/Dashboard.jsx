@@ -40,6 +40,7 @@ export default function Dashboard() {
     Admin: [
       { id: 'overview', label: 'Admin Dashboard', icon: LayoutDashboard },
       { id: 'employees', label: 'Employees & Roles', icon: Users },
+      { id: 'leave', label: 'Leave Approvals', icon: CalendarOff },
       { id: 'gps_settings', label: 'Office GPS (50m)', icon: Sliders },
       { id: 'reports', label: 'System Reports', icon: BarChart3 },
     ],
@@ -47,8 +48,8 @@ export default function Dashboard() {
       { id: 'overview', label: 'HR Dashboard', icon: LayoutDashboard },
       { id: 'attendance', label: 'GPS Check-In / Out', icon: MapPin },
       { id: 'employees', label: 'Employee Profiles', icon: Users },
-      { id: 'exceptions', label: 'Attendance Exceptions', icon: FileCheck2 },
       { id: 'leave', label: 'Leave Approvals', icon: CalendarOff },
+      { id: 'exceptions', label: 'Attendance Exceptions', icon: FileCheck2 },
       { id: 'reports', label: 'HR Reports', icon: BarChart3 },
     ],
     'Team Leader': [
@@ -61,6 +62,7 @@ export default function Dashboard() {
     Employee: [
       { id: 'overview', label: 'Employee Portal', icon: LayoutDashboard },
       { id: 'attendance', label: 'GPS Check-In / Out', icon: MapPin },
+      { id: 'leave', label: 'Leave Requests', icon: CalendarOff },
       { id: 'tasks', label: 'My Assigned Tasks', icon: ClipboardList },
       { id: 'leave', label: 'Apply for Leave', icon: CalendarOff },
     ],
@@ -102,8 +104,42 @@ export default function Dashboard() {
     loadDashboardData();
   }, [activeTab]);
 
-  const markRead = async (id) => {
-    await api.put(`/reports/notifications/${id}/read`);
+  // Mark notification as read (if unread), navigate to related tab, and close dropdown
+  const handleNotificationClick = async (n) => {
+    if (!n.isRead) {
+      try {
+        await api.put(`/reports/notifications/${n.notificationId}/read`);
+      } catch {
+        // Continue navigation even if marking read fails
+      }
+    }
+
+    const text = `${n.title || ''} ${n.message || ''}`.toLowerCase();
+    const availableTabs = navItems.map((item) => item.id);
+
+    let targetTab = 'overview';
+    if (text.includes('leave')) {
+      targetTab = availableTabs.includes('leave')
+        ? 'leave'
+        : availableTabs.includes('reports')
+        ? 'reports'
+        : 'overview';
+    } else if (text.includes('task')) {
+      targetTab = availableTabs.includes('tasks')
+        ? 'tasks'
+        : availableTabs.includes('reports')
+        ? 'reports'
+        : 'overview';
+    } else if (text.includes('attendance')) {
+      targetTab = availableTabs.includes('exceptions')
+        ? 'exceptions'
+        : availableTabs.includes('attendance')
+        ? 'attendance'
+        : 'overview';
+    }
+
+    setShowNotif(false);
+    setActiveTab(targetTab);
     loadDashboardData();
   };
 
@@ -157,19 +193,19 @@ export default function Dashboard() {
       { label: 'Absent / Leave', value: statsData?.absentToday ?? 0, icon: UserX, color: 'bg-rose-600 text-white shadow-rose-200', ring: 'border-rose-200', filterKey: 'absent' },
       { label: 'Office Radius', value: `${statsData?.radiusMeters ?? 50}m`, icon: MapPin, color: 'bg-sky-600 text-white shadow-sky-200', ring: 'border-sky-200', goTab: 'gps_settings' },
     ],
-   'HR Manager': [
+    'HR Manager': [
       { label: 'Present Today', value: statsData?.presentToday ?? 0, icon: UserCheck, color: 'bg-emerald-600 text-white shadow-emerald-200', goTab: 'exceptions' },
       { label: 'Pending Leaves', value: statsData?.pendingLeaves ?? 0, icon: CalendarOff, color: 'bg-amber-500 text-white shadow-amber-200', goTab: 'leave' },
       { label: 'Total Staff', value: statsData?.totalEmployees ?? 0, icon: Users, color: 'bg-indigo-600 text-white shadow-indigo-200', goTab: 'employees' },
       { label: 'Absent Today', value: statsData?.absentToday ?? 0, icon: UserX, color: 'bg-rose-600 text-white shadow-rose-200', goTab: 'exceptions' },
     ],
-   'Team Leader': [
+    'Team Leader': [
       { label: 'Active Tasks', value: statsData?.pendingTasks ?? 0, icon: ClipboardList, color: 'bg-indigo-600 text-white shadow-indigo-200', goTab: 'tasks' },
       { label: 'Completed Tasks', value: statsData?.completedTasks ?? 0, icon: CheckCircle2, color: 'bg-emerald-600 text-white shadow-emerald-200', goTab: 'tasks' },
       { label: 'Pending Leaves', value: statsData?.pendingLeaves ?? 0, icon: CalendarOff, color: 'bg-amber-500 text-white shadow-amber-200', goTab: 'leave' },
       { label: 'Present Today', value: statsData?.presentToday ?? 0, icon: UserCheck, color: 'bg-sky-600 text-white shadow-sky-200', goTab: 'reports' },
     ],
-   Employee: [
+    Employee: [
       { label: 'Today Status', value: statsData?.myTodayStatus ?? 'Not Checked In', icon: Clock, color: 'bg-amber-500 text-white shadow-amber-200', goTab: 'attendance' },
       { label: 'My Pending Tasks', value: statsData?.myPendingTasks ?? 0, icon: ClipboardList, color: 'bg-indigo-600 text-white shadow-indigo-200', goTab: 'tasks' },
       { label: 'Completed Tasks', value: statsData?.myCompletedTasks ?? 0, icon: CheckCircle2, color: 'bg-emerald-600 text-white shadow-emerald-200', goTab: 'tasks' },
@@ -329,7 +365,7 @@ export default function Dashboard() {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-       <header className="h-16 bg-white/90 backdrop-blur border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30">
+        <header className="h-16 bg-white/90 backdrop-blur border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
@@ -376,10 +412,10 @@ export default function Dashboard() {
                 {notifications.map((n) => (
                   <div
                     key={n.notificationId}
-                    onClick={() => !n.isRead && markRead(n.notificationId)}
+                    onClick={() => handleNotificationClick(n)}
                     className={`p-3 rounded-xl text-xs cursor-pointer border transition ${
                       n.isRead
-                        ? 'bg-slate-50 border-slate-100 text-slate-500'
+                        ? 'bg-slate-50 border-slate-100 text-slate-500 hover:bg-slate-100'
                         : 'bg-indigo-50/70 border-indigo-100 text-slate-800 hover:bg-indigo-50'
                     }`}
                   >
@@ -395,10 +431,10 @@ export default function Dashboard() {
           )}
         </header>
 
-      <main className="p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
-          {activeTab === 'overview' && role ==='Hr Manager' ?(
-            <HRPanel/>
-          ): activeTab === 'overview' &&(
+        <main className="p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
+          {activeTab === 'overview' && role === 'HR Manager' ? (
+            <HRPanel />
+          ) : activeTab === 'overview' ? (
             <>
               {/* Hero Greeting Banner */}
               <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 shadow-md">
@@ -427,7 +463,6 @@ export default function Dashboard() {
                         My Attendance Today: {statsData?.myTodayStatus ?? 'Not Checked In'} →
                       </button>
                     )}
-                    
                   </div>
                   {role === 'Admin' && (
                     <button
@@ -476,7 +511,7 @@ export default function Dashboard() {
                         </p>
                         {isClickable && (
                           <p className="text-xs text-indigo-600 mt-2 font-medium inline-flex items-center gap-0.5 group-hover:gap-1.5 transition-all">
-                            {stat.goTab ? 'Configure GPS' : 'View details'}
+                            {stat.goTab === 'gps_settings' ? 'Configure GPS' : 'View details'}
                             <ChevronRight className="w-3.5 h-3.5" />
                           </p>
                         )}
@@ -591,6 +626,7 @@ export default function Dashboard() {
                               const rName = emp.role?.roleName || 'Employee';
                               const theme = roleTheme[rName] || roleTheme.Employee;
                               const isAbsent = emp.todayStatus === 'Absent';
+                              const isSelf = emp.employeeId === user?.employeeId;
                               return (
                                 <tr key={emp.employeeId} className="hover:bg-indigo-50/30 transition-colors">
                                   <td className="px-6 py-3.5">
@@ -623,15 +659,15 @@ export default function Dashboard() {
                                       }`}
                                     >
                                       <span className={`w-1.5 h-1.5 rounded-full ${isAbsent ? 'bg-rose-500' : 'bg-emerald-500'}`} />
-                                      {emp.todayStatus}
+                                      {emp.todayStatus || 'Absent'}
                                     </span>
                                   </td>
                                   <td className="px-5 py-3.5">
                                     {rName === 'Employee' ? (
                                       <select
-                                        value={emp.teamLeaderId || ''}
+                                        value={emp.teamLeaderId ?? ''}
                                         onChange={(e) => handleAdminAssignTeamLeader(emp.employeeId, e.target.value)}
-                                        className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                                        className="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                                       >
                                         <option value="">Unassigned</option>
                                         {teamLeaders.map((tl) => (
@@ -645,34 +681,29 @@ export default function Dashboard() {
                                     )}
                                   </td>
                                   <td className="px-6 py-3.5 text-right">
-                                    {emp.employeeId !== user?.employeeId ? (
-                                      <div className="inline-flex items-center gap-2">
+                                    {isSelf ? (
+                                      <span className="inline-flex text-[11px] font-semibold bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-full">
+                                        You
+                                      </span>
+                                    ) : (
+                                      <div className="inline-flex items-center gap-1.5">
                                         <button
                                           type="button"
                                           onClick={() => handleAdminToggleStatus(emp)}
-                                          title={emp.status === 'Active' ? 'Set Inactive' : 'Set Active'}
-                                          className={`px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition cursor-pointer ${
-                                            emp.status === 'Active'
-                                              ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
-                                              : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                                          }`}
+                                          title={emp.status === 'Active' ? 'Deactivate' : 'Activate'}
+                                          className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer"
                                         >
                                           <Power className="w-3.5 h-3.5" />
-                                          {emp.status === 'Active' ? 'Deactivate' : 'Activate'}
                                         </button>
                                         <button
                                           type="button"
                                           onClick={() => handleAdminDelete(emp)}
-                                          title="Delete Employee"
-                                          className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 p-1.5 rounded-lg transition cursor-pointer"
+                                          title="Delete"
+                                          className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
                                         >
-                                          <Trash2 className="w-4 h-4" />
+                                          <Trash2 className="w-3.5 h-3.5" />
                                         </button>
                                       </div>
-                                    ) : (
-                                      <span className="text-xs font-semibold text-slate-400 bg-slate-100 px-2.5 py-1 rounded-full">
-                                        You
-                                      </span>
                                     )}
                                   </td>
                                 </tr>
@@ -680,7 +711,7 @@ export default function Dashboard() {
                             })}
                             {filteredList.length === 0 && (
                               <tr>
-                                <td colSpan="6" className="px-6 py-10 text-center text-slate-500 text-sm">
+                                <td colSpan={6} className="px-6 py-8 text-center text-sm text-slate-500">
                                   No employees match this filter.
                                 </td>
                               </tr>
@@ -693,10 +724,10 @@ export default function Dashboard() {
                 </div>
               )}
             </>
-          )}
+          ) : null}
 
-          {activeTab === 'employees' && <AdminPanel showGpsOnly={false} />}
-          {activeTab === 'gps_settings' && <AdminPanel showGpsOnly={true} />}
+          {activeTab === 'employees' && <AdminPanel view="employees" />}
+          {activeTab === 'gps_settings' && <AdminPanel view="gps" />}
           {activeTab === 'attendance' && <AttendanceCard />}
           {activeTab === 'exceptions' && <HRPanel />}
           {activeTab === 'leave' && <LeaveModule />}
