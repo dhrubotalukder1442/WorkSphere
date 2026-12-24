@@ -147,6 +147,7 @@ async function updateTaskStatus(req, res) {
     const employees = await prisma.employee.findMany({
       select: {
         employeeId: true,
+        fullName: true,
         teamLeaderId: true,
         tasks: true,
         notifications: true,
@@ -203,6 +204,40 @@ async function updateTaskStatus(req, res) {
       where: { employeeId: targetEmp.employeeId },
       data: updateData,
     });
+
+    // Notify unique task creator and/or Team Leader when an employee completes a task
+    if (status === 'Completed') {
+      const recipientIds = new Set(
+        [targetTask.createdBy, targetEmp.teamLeaderId].filter(
+          (id) => id && Number(id) !== req.user.employeeId
+        )
+      );
+
+      if (recipientIds.size > 0) {
+        const recipients = employees.filter((e) => recipientIds.has(e.employeeId));
+        const baseId = Date.now();
+        const createdAt = new Date().toISOString();
+
+        await Promise.all(
+          recipients.map((recipient, idx) => {
+            const alert = {
+              notificationId: baseId + idx + 1,
+              employeeId: recipient.employeeId,
+              title: 'Task Completed for Review',
+              message: `${targetEmp.fullName} marked "${updatedTask.title}" as Completed.`,
+              isRead: false,
+              createdAt,
+            };
+            return prisma.employee.update({
+              where: { employeeId: recipient.employeeId },
+              data: {
+                notifications: [alert, ...toArray(recipient.notifications)],
+              },
+            });
+          })
+        );
+      }
+    }
 
     res.json(updatedTask);
   } catch (error) {
