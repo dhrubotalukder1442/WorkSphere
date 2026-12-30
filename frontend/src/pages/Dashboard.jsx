@@ -54,7 +54,7 @@ export default function Dashboard() {
     'Team Leader': [
       { id: 'overview', label: 'Team Leader Panel', icon: LayoutDashboard },
       { id: 'tasks', label: 'Tasks & Workflow', icon: ClipboardList },
-      { id: 'leave', label: 'Team Leave Requests', icon: CalendarOff },
+      { id: 'leave', label: 'My Leave Requests', icon: CalendarOff },
       { id: 'attendance', label: 'My GPS Attendance', icon: MapPin },
       { id: 'reports', label: 'Team Reports', icon: BarChart3 },
     ],

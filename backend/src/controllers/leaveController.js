@@ -122,10 +122,10 @@ async function applyLeave(req, res) {
   }
 }
 
-// Get leave requests (Employees see own history; HR/Team Leader/Admin see all)
+// Get leave requests (Employees see own history; HR/Admin see all)
 async function getLeaves(req, res) {
   try {
-    const isReviewer = ['Admin', 'HR Manager', 'Team Leader'].includes(req.user.roleName);
+    const isReviewer = req.user.roleName === 'HR Manager';
     const leaves = await prisma.leaveRequest.findMany({
       where: isReviewer ? {} : { employeeId: req.user.employeeId },
       include: {
