@@ -1,11 +1,47 @@
 const prisma = require('../config/prisma');
 
+// Annual company leave quota (days per calendar year)
+const LEAVE_QUOTA = {
+  Sick: 10,
+  Casual: 12,
+  Annual: 15,
+};
+
 // Helper: safely convert Prisma Json column to array
 function toArray(val) {
   return Array.isArray(val) ? val : [];
 }
 
-// Employee submits a new leave application (FR-03) and notifies Admin/HR Manager
+// Helper: inclusive day count between startDate and endDate
+function getLeaveDays(startDate, endDate) {
+  const start = new Date(startDate);
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(endDate);
+  end.setHours(0, 0, 0, 0);
+  return Math.max(1, Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1);
+}
+
+// Helper: calculate remaining yearly leave balance for an employee & leaveType
+async function getRemainingLeaveDays(employeeId, leaveType) {
+  const limit = LEAVE_QUOTA[leaveType] ?? 10;
+  const currentYear = new Date().getFullYear();
+  const yearStart = new Date(currentYear, 0, 1);
+  const yearEnd = new Date(currentYear, 11, 31, 23, 59, 59, 999);
+
+  const approved = await prisma.leaveRequest.findMany({
+    where: {
+      employeeId: Number(employeeId),
+      leaveType,
+      status: 'Approved',
+      startDate: { gte: yearStart, lte: yearEnd },
+    },
+  });
+
+  const used = approved.reduce((sum, l) => sum + getLeaveDays(l.startDate, l.endDate), 0);
+  return { limit, used, remaining: Math.max(0, limit - used) };
+}
+
+// Submit a new leave application (FR-03), enforce quota, and notify HR Manager
 async function applyLeave(req, res) {
   try {
     const { leaveType, startDate, endDate, reason } = req.body;
@@ -21,6 +57,15 @@ async function applyLeave(req, res) {
       return res.status(400).json({ error: 'End date cannot be earlier than start date.' });
     }
 
+    // Block application if requested days exceed remaining yearly quota
+    const requestedDays = getLeaveDays(startDate, endDate);
+    const { limit, remaining } = await getRemainingLeaveDays(employeeId, leaveType);
+    if (requestedDays > remaining) {
+      return res.status(400).json({
+        error: `Not enough ${leaveType} Leave balance. You requested ${requestedDays} day(s), but only ${remaining} of ${limit} day(s) remain this year.`,
+      });
+    }
+
     const leave = await prisma.leaveRequest.create({
       data: {
         employeeId,
@@ -32,7 +77,7 @@ async function applyLeave(req, res) {
       },
     });
 
-    // Notify all active Admins and HR Managers (excluding the applicant)
+    // Notify all active HR Managers (excluding the applicant)
     const applicant = await prisma.employee.findUnique({
       where: { employeeId },
       select: { fullName: true },
@@ -40,7 +85,7 @@ async function applyLeave(req, res) {
 
     const reviewers = await prisma.employee.findMany({
       where: {
-        role: { in: ['Admin', 'HR Manager'] },
+        role: 'HR Manager',
         status: 'Active',
         employeeId: { not: employeeId },
       },
@@ -72,6 +117,7 @@ async function applyLeave(req, res) {
 
     res.status(201).json(leave);
   } catch (error) {
+    console.error('applyLeave error:', error);
     res.status(500).json({ error: 'Failed to submit leave application.' });
   }
 }
@@ -91,11 +137,12 @@ async function getLeaves(req, res) {
 
     res.json(leaves);
   } catch (error) {
+    console.error('getLeaves error:', error);
     res.status(500).json({ error: 'Failed to fetch leave requests.' });
   }
 }
 
-// HR Manager or Team Leader approves/rejects a leave request and notifies employee
+// HR Manager approves/rejects a leave request (with quota check) and notifies employee
 async function reviewLeave(req, res) {
   try {
     const leaveId = Number(req.params.id);
@@ -106,12 +153,30 @@ async function reviewLeave(req, res) {
       return res.status(400).json({ error: 'Status must be Approved or Rejected.' });
     }
 
+    // Fetch existing leave request first
+    const existing = await prisma.leaveRequest.findUnique({ where: { leaveId } });
+    if (!existing) {
+      return res.status(404).json({ error: 'Leave request not found.' });
+    }
+
+    // Verify employee still has enough remaining balance before approving
+    if (status === 'Approved') {
+      const requestedDays = getLeaveDays(existing.startDate, existing.endDate);
+      const { remaining } = await getRemainingLeaveDays(existing.employeeId, existing.leaveType);
+
+      if (requestedDays > remaining) {
+        return res.status(400).json({
+          error: `Cannot approve: employee only has ${remaining} ${existing.leaveType} Leave day(s) remaining (requested ${requestedDays}).`,
+        });
+      }
+    }
+
     const updated = await prisma.leaveRequest.update({
       where: { leaveId },
       data: { status, remarks: remarks || null, approvedBy },
     });
 
-    // Append automated notification inside the applicant's employee row
+    // Notify the applicant about the decision
     const applicant = await prisma.employee.findUnique({
       where: { employeeId: updated.employeeId },
       select: { notifications: true },
@@ -135,6 +200,7 @@ async function reviewLeave(req, res) {
 
     res.json(updated);
   } catch (error) {
+    console.error('reviewLeave error:', error);
     res.status(500).json({ error: 'Failed to review leave request.' });
   }
 }
