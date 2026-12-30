@@ -146,7 +146,7 @@ async function getTasks(req, res) {
 async function updateTaskStatus(req, res) {
   try {
     const taskId = Number(req.params.id);
-    const { status } = req.body;
+   const { status, completionNote, evidenceUrl } = req.body;
     const allowedStatuses = ['Pending', 'In Progress', 'Completed', 'Approved', 'Rework'];
 
     if (!allowedStatuses.includes(status)) {
@@ -189,7 +189,22 @@ async function updateTaskStatus(req, res) {
       });
     }
 
-    const updatedTask = { ...targetTask, status };
+    // Require completion note when marking a task as Completed
+if (status === 'Completed' && (!completionNote || !completionNote.trim())) {
+  return res.status(400).json({ error: 'Please provide a completion note as evidence.' });
+}
+
+const updatedTask = {
+  ...targetTask,
+  status,
+  ...(status === 'Completed'
+    ? {
+        completionNote: completionNote.trim(),
+        evidenceUrl: evidenceUrl?.trim() || '',
+        completedAt: new Date().toISOString(),
+      }
+    : {}),
+};
     const updatedTasks = toArray(targetEmp.tasks).map((t) =>
       Number(t.taskId) === taskId ? updatedTask : t
     );
