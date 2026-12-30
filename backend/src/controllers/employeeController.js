@@ -198,6 +198,7 @@ async function getDashboardStats(req, res) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const empId = req.user.employeeId;
+    const role = req.user.roleName;
 
     const [
       allEmployeesForTasks,
@@ -207,7 +208,9 @@ async function getDashboardStats(req, res) {
       myTodayAttendance,
       branch,
     ] = await Promise.all([
-      prisma.employee.findMany({ select: { employeeId: true, tasks: true } }),
+      prisma.employee.findMany({
+        select: { employeeId: true, teamLeaderId: true, tasks: true },
+      }),
       prisma.employee.count({ where: { status: 'Active' } }),
       prisma.attendance.count({ where: { attendanceDate: today } }),
       prisma.leaveRequest.count({ where: { status: 'Pending' } }),
@@ -223,11 +226,17 @@ async function getDashboardStats(req, res) {
     for (const emp of allEmployeesForTasks) {
       const taskList = Array.isArray(emp.tasks) ? emp.tasks : [];
       for (const t of taskList) {
+        // Team Leader only counts tasks from their own team or created by them
+        const isInTeam =
+          role !== 'Team Leader' ||
+          t.createdBy === empId ||
+          emp.teamLeaderId === empId;
+
         if (t.status === 'Pending' || t.status === 'In Progress') {
-          pendingTasks++;
+          if (isInTeam) pendingTasks++;
           if (emp.employeeId === empId) myPendingTasks++;
         } else if (t.status === 'Completed' || t.status === 'Approved') {
-          completedTasks++;
+          if (isInTeam) completedTasks++;
           if (emp.employeeId === empId) myCompletedTasks++;
         }
       }
@@ -252,6 +261,7 @@ async function getDashboardStats(req, res) {
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch dashboard stats.' });
   }
+
 }
 
 // Detailed Admin overview: role-wise counts + Present/Absent/All lists for today

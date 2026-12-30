@@ -59,6 +59,26 @@ export default function HRPanel() {
   );
   const pendingLeaves = leaves.filter((l) => l.status === 'Pending');
 
+  const getTodayLeave = (employeeId) => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const matching = leaves.filter((lv) => {
+    const leaveEmpId = lv.employeeId ?? lv.employee?.employeeId;
+    if (Number(leaveEmpId) !== Number(employeeId)) return false;
+    if (lv.status === 'Rejected') return false;
+
+    const start = new Date(lv.startDate);
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(lv.endDate);
+    end.setHours(23, 59, 59, 999);
+
+    return today >= start && today <= end;
+  });
+
+  return matching.find((lv) => lv.status === 'Approved') || matching[0] || null;
+};
+
   // Quick-select an existing attendance record for manual correction
   const handleQuickCorrect = (attendanceId) => {
     setFormMode('correct');
@@ -263,34 +283,67 @@ export default function HRPanel() {
                   <th className="px-5 py-3 font-semibold">Department</th>
                   <th className="px-5 py-3 font-semibold">Role</th>
                   <th className="px-5 py-3 font-semibold">Status</th>
+                  <th className="px-5 py-3 font-semibold">Type</th>
+                  <th className="px-5 py-3 font-semibold">Reason</th>
                   <th className="px-6 py-3 font-semibold text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {absentEmployees.map((emp) => (
-                  <tr key={emp.employeeId} className="hover:bg-indigo-50/30 transition-colors">
-                    <td className="px-6 py-3.5">
-                      <p className="font-semibold text-slate-900">{emp.fullName}</p>
-                      <p className="text-xs text-slate-500">{emp.email}</p>
-                    </td>
-                    <td className="px-5 py-3.5 text-xs text-slate-700">{emp.department}</td>
-                    <td className="px-5 py-3.5 text-xs font-medium text-indigo-700">{emp.role?.roleName}</td>
-                    <td className="px-5 py-3.5">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700">
-                        <span className="w-1.5 h-1.5 rounded-full bg-rose-500" /> Absent
-                      </span>
-                    </td>
-                    <td className="px-6 py-3.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => handleQuickMarkAbsent(emp.employeeId)}
-                        className="inline-flex items-center gap-1 text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1.5 rounded-lg hover:bg-emerald-100 cursor-pointer"
-                      >
-                        <UserPlus className="w-3.5 h-3.5" /> Mark Present
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+               {absentEmployees.map((emp) => {
+  const todayLeave = getTodayLeave(emp.employeeId);
+  return (
+    <tr key={emp.employeeId} className="hover:bg-indigo-50/30 transition-colors">
+      <td className="px-6 py-3.5">
+        <p className="font-semibold text-slate-900">{emp.fullName}</p>
+        <p className="text-xs text-slate-500">{emp.email}</p>
+      </td>
+      <td className="px-5 py-3.5 text-xs text-slate-700">{emp.department}</td>
+      <td className="px-5 py-3.5 text-xs font-medium text-indigo-700">{emp.role?.roleName}</td>
+
+      {/* Status */}
+      <td className="px-5 py-3.5">
+        {todayLeave?.status === 'Approved' ? (
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">
+            <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+            On Leave
+          </span>
+        ) : todayLeave?.status === 'Pending' ? (
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+            Leave Pending
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700">
+            <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+            Absent
+          </span>
+        )}
+      </td>
+
+      {/* Type */}
+      <td className="px-5 py-3.5 text-xs text-slate-700">
+        {todayLeave ? todayLeave.leaveType : '—'}
+      </td>
+
+      {/* Reason */}
+      <td className="px-5 py-3.5 text-xs text-slate-700 max-w-xs">
+        {todayLeave ? todayLeave.reason : '—'}
+      </td>
+
+      {/* Action */}
+      <td className="px-6 py-3.5 text-right">
+        <button
+          type="button"
+          onClick={() => handleQuickMarkAbsent(emp.employeeId)}
+          className="inline-flex items-center gap-1 text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1.5 rounded-lg hover:bg-emerald-100 transition cursor-pointer"
+        >
+          <UserPlus className="w-3.5 h-3.5" />
+          Mark Present
+        </button>
+      </td>
+    </tr>
+  );
+})}
                 {absentEmployees.length === 0 && (
                   <tr><td colSpan={5} className="px-6 py-8 text-center text-slate-500 text-sm">Everyone is present today!</td></tr>
                 )}

@@ -40,7 +40,6 @@ export default function Dashboard() {
     Admin: [
       { id: 'overview', label: 'Admin Dashboard', icon: LayoutDashboard },
       { id: 'employees', label: 'Employees & Roles', icon: Users },
-      { id: 'leave', label: 'Leave Approvals', icon: CalendarOff },
       { id: 'gps_settings', label: 'Office GPS (50m)', icon: Sliders },
       { id: 'reports', label: 'System Reports', icon: BarChart3 },
     ],
@@ -69,7 +68,10 @@ export default function Dashboard() {
   };
 
   const navItems = roleNavConfig[role] || roleNavConfig.Employee;
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState(() => {
+  const params = new URLSearchParams(window.location.search);
+  return params.get('tab') || 'overview';
+});
   const [statsData, setStatsData] = useState(null);
   const [adminOverview, setAdminOverview] = useState(null);
   const [adminFilter, setAdminFilter] = useState('all'); // 'all' | 'present' | 'absent' | roleName | null
@@ -97,10 +99,14 @@ export default function Dashboard() {
     }
   };
 
-  useEffect(() => {
-    if (window.location.hash) {
-      window.history.replaceState(null, '', window.location.pathname);
+ useEffect(() => {
+    const url = new URL(window.location.href);
+    if (activeTab === 'overview') {
+      url.searchParams.delete('tab');
+    } else {
+      url.searchParams.set('tab', activeTab);
     }
+    window.history.replaceState(null, '', url.toString());
     loadDashboardData();
   }, [activeTab]);
 
@@ -143,7 +149,7 @@ export default function Dashboard() {
     loadDashboardData();
   };
 
-  // Admin quick actions inside Overview table
+  // Admin quick actions inside Overview table(assign team leader, toggle status, delete employee)
   const handleAdminAssignTeamLeader = async (employeeId, newTeamLeaderId) => {
     try {
       await api.put(`/employees/${employeeId}`, {
@@ -690,8 +696,12 @@ export default function Dashboard() {
                                         <button
                                           type="button"
                                           onClick={() => handleAdminToggleStatus(emp)}
-                                          title={emp.status === 'Active' ? 'Deactivate' : 'Activate'}
-                                          className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                                          title={emp.status === 'Active' ? 'Deactivate' : 'Activate'} //Acctive or Deactive button color
+                                          className={`p-1.5 rounded-lg text-white shadow-sm transition cursor-pointer ${
+                                            emp.status === 'Active'
+                                              ? 'bg-emerald-600 hover:bg-emerald-700'
+                                              : 'bg-rose-600 hover:bg-rose-700'
+                                          }`}
                                         >
                                           <Power className="w-3.5 h-3.5" />
                                         </button>
@@ -726,8 +736,8 @@ export default function Dashboard() {
             </>
           ) : null}
 
-          {activeTab === 'employees' && <AdminPanel view="employees" />}
-          {activeTab === 'gps_settings' && <AdminPanel view="gps" />}
+          {activeTab === 'employees' && <AdminPanel showGpsOnly={false} />}
+          {activeTab === 'gps_settings' && <AdminPanel showGpsOnly={true} />}
           {activeTab === 'attendance' && <AttendanceCard />}
           {activeTab === 'exceptions' && <HRPanel />}
           {activeTab === 'leave' && <LeaveModule />}

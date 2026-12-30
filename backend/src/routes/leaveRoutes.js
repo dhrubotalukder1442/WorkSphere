@@ -7,6 +7,6 @@ router.use(authenticateToken);
 
 router.post('/', applyLeave);
 router.get('/', getLeaves);
-router.put('/:id/review', authorizeRoles('Admin', 'HR Manager', 'Team Leader'), reviewLeave);
+router.put('/:id/review', authorizeRoles('HR Manager'), reviewLeave);
 
 module.exports = router;

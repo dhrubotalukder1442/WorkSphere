@@ -43,6 +43,15 @@ async function createTask(req, res) {
       });
     }
 
+       const hasActiveTask = toArray(assignee.tasks).some((t) =>
+        ['Pending', 'In Progress', 'Completed', 'Rework'].includes(t.status)
+      );
+      if (hasActiveTask) {
+        return res.status(400).json({
+          error: `${assignee.fullName} already has an unfinished task. Complete and approve it first.`,
+        });
+      }
+
     const taskPriority = priority || 'Medium';
     const newTask = {
       taskId: Date.now(),

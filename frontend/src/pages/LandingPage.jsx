@@ -193,7 +193,7 @@ export default function LandingPage({ onSignIn }) {
                 </div>
                 <div className="bg-slate-900/70 border border-white/10 rounded-2xl p-3.5 sm:p-4">
                   <p className="text-[11px] sm:text-xs text-slate-400">Data Tables</p>
-                  <p className="text-xl sm:text-2xl font-bold mt-1">8 Models</p>
+                  <p className="text-xl sm:text-2xl font-bold mt-1">5 Models</p>
                   <p className="text-[10px] sm:text-[11px] text-emerald-300 mt-1">PostgreSQL + Prisma</p>
                 </div>
                 <div className="bg-slate-900/70 border border-white/10 rounded-2xl p-3.5 sm:p-4">

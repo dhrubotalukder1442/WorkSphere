@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 
 export default function LoginPage() {
   const { login } = useAuth();
-  const [role, setRole] = useState('Admin');
+  const [role, setRole] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -49,10 +49,12 @@ export default function LoginPage() {
             <div className="relative">
               <ShieldCheck className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
               <select
+                required
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
                 className="w-full pl-10 pr-4 py-2.5 bg-white text-slate-900 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
               >
+                <option value="" disabled>Select your role</option>
                 {roles.map((r) => (
                   <option key={r} value={r}>{r}</option>
                 ))}
@@ -95,7 +97,7 @@ export default function LoginPage() {
             disabled={loading}
             className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white font-semibold py-2.5 rounded-lg transition-colors cursor-pointer"
           >
-            {loading ? 'Signing in...' : `Sign In as ${role}`}
+            {loading ? 'Signing in...' : role ? `Sign In as ${role}` : 'Sign In'}
           </button>
         </form>
       </div>

@@ -14,8 +14,8 @@ const statusBadge = {
 
 export default function LeaveModule() {
   const { user } = useAuth();
-  const isReviewer = ['Admin', 'HR Manager', 'Team Leader'].includes(user?.roleName);
-
+  const isReviewer = ['HR Manager'].includes(user?.roleName);
+  const isAdmin = user?.roleName === 'Admin';
   const [leaves, setLeaves] = useState([]);
   const [form, setForm] = useState({ leaveType: 'Sick', startDate: '', endDate: '', reason: '' });
   const [message, setMessage] = useState('');
@@ -105,7 +105,9 @@ export default function LeaveModule() {
       )}
 
       {/* Apply for Leave Form */}
+      {!isAdmin && (
       <form onSubmit={handleApply} className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 space-y-5">
+       
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
             <Send className="w-4 h-4" />
@@ -170,7 +172,7 @@ export default function LeaveModule() {
           <Send className="w-4 h-4" /> Submit Leave Application
         </button>
       </form>
-
+        )}
       {/* Leave History & Approval Table */}
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between">

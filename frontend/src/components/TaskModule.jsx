@@ -22,15 +22,40 @@ const statusBadge = {
   Rework: { pill: 'bg-rose-50 text-rose-700', dot: 'bg-rose-500' },
 };
 
+
+
+
 export default function TaskModule() {
   const { user } = useAuth();
-  const isLeader = ['Admin', 'Team Leader'].includes(user?.roleName);
+  const isLeader = user?.roleName === 'Team Leader';
 
   const [tasks, setTasks] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [form, setForm] = useState({ assignedTo: '', title: '', description: '', priority: 'Medium', dueDate: '' });
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+
+  const handleAiSuggest = async () => {
+  if (!form.title.trim()) {
+    setError('Write a task title first.');
+    return;
+  }
+  setAiLoading(true);
+  setError('');
+  try {
+    const res = await api.post('/tasks/ai-helper', { title: form.title });
+    setForm((prev) => ({
+      ...prev,
+      description: res.data.description,
+      priority: res.data.priority,
+    }));
+  } catch {
+    setError('AI suggestion failed.');
+  } finally {
+    setAiLoading(false);
+  }
+};
 
   const loadTasks = async () => {
     try {
@@ -192,6 +217,14 @@ export default function TaskModule() {
 
           <div className="space-y-1">
             <label className="text-xs font-semibold text-slate-600">Description (Optional)</label>
+            <button
+              type="button"
+              onClick={handleAiSuggest}
+              disabled={aiLoading}
+              className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer"
+            >
+              {aiLoading ? 'Generating...' : '✨ Auto-fill with AI'}
+            </button>
             <input
               type="text"
               placeholder="Add clear instructions or expected deliverables..."
@@ -229,6 +262,7 @@ export default function TaskModule() {
           <table className="w-full text-sm text-left">
             <thead className="bg-slate-50/80 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-100">
               <tr>
+                <th className="px-6 py-3 font-semibold">Task ID</th>
                 <th className="px-6 py-3 font-semibold">Task</th>
                 <th className="px-5 py-3 font-semibold">Assigned To</th>
                 <th className="px-5 py-3 font-semibold">Priority</th>
@@ -243,10 +277,19 @@ export default function TaskModule() {
                 const pr = priorityBadge[t.priority] || priorityBadge.Medium;
                 return (
                   <tr key={t.taskId} className="hover:bg-indigo-50/30 transition-colors">
+                      <td className="px-6 py-3.5 text-xs font-mono text-slate-500">
+                       {(() => {     //Task Number Format: TASK-DDMMYY
+                          const d = new Date(t.createdAt || Number(t.taskId));
+                          const day = String(d.getDate()).padStart(2, '0');
+                          const month = String(d.getMonth() + 1).padStart(2, '0');
+                          const year = String(d.getFullYear()).slice(-2);
+                          return `TASK-${day}${month}${year}`;
+                        })()}
+                      </td>
                     <td className="px-6 py-3.5 max-w-xs">
                       <p className="font-semibold text-slate-900 leading-tight">{t.title}</p>
                       {t.description && (
-                        <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{t.description}</p>
+                        <p className="text-xs text-slate-500 mt-0.5">{t.description}</p>
                       )}
                     </td>
                     <td className="px-5 py-3.5 text-slate-700 text-xs font-medium">
@@ -307,7 +350,7 @@ export default function TaskModule() {
               })}
               {tasks.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-6 py-10 text-center text-slate-500 text-sm">
+                  <td colSpan={7} className="px-6 py-10 text-center text-slate-500 text-sm">
                     No tasks found yet.
                   </td>
                 </tr>
