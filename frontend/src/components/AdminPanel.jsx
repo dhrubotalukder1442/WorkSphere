@@ -156,7 +156,7 @@ const getTodayLeave = (employeeId) => {
     setMessage('');
     setError('');
     try {
-      await api.put('/employees/office-gps', gps);
+    await api.put('/employees/office-gps', { ...gps, radiusMeters: 50 });
       setMessage('Office GPS settings updated successfully.');
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to update Office GPS.');
