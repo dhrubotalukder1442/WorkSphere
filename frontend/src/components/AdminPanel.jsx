@@ -158,6 +158,7 @@ const getTodayLeave = (employeeId) => {
     try {
     await api.put('/employees/office-gps', { ...gps, radiusMeters: 50 });
       setMessage('Office GPS settings updated successfully.');
+      setTimeout(() => setMessage(''), 5000);
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to update Office GPS.');
     }
@@ -223,17 +224,18 @@ const getTodayLeave = (employeeId) => {
           - message : green success box (bg-emerald-50 text-emerald-800)
           - error   : red error box (bg-rose-50 text-rose-800)
           ============================================================ */}
-      {message && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl text-sm font-medium">
-          {message}
+     {/* Floating toast notification visible without scrolling */}
+      {(message || error) && (
+        <div
+          className={`fixed bottom-5 right-5 left-5 sm:left-auto z-50 px-4 py-3 rounded-xl text-sm font-medium shadow-lg border ${
+            error
+              ? 'bg-rose-50 border-rose-200 text-rose-800'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          }`}
+        >
+          {error || message}
         </div>
       )}
-      {error && (
-        <div className="bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-xl text-sm font-medium">
-          {error}
-        </div>
-      )}
-
       {/* ============================================================
           4. Office GPS Calibration Form (Admin Only, GPS View)
           - bg-white rounded-2xl border p-6 : white card styling
