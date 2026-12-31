@@ -61,7 +61,6 @@ export default function Dashboard() {
     Employee: [
       { id: 'overview', label: 'Employee Portal', icon: LayoutDashboard },
       { id: 'attendance', label: 'GPS Check-In / Out', icon: MapPin },
-      { id: 'leave', label: 'Leave Requests', icon: CalendarOff },
       { id: 'tasks', label: 'My Assigned Tasks', icon: ClipboardList },
       { id: 'leave', label: 'Apply for Leave', icon: CalendarOff },
     ],
@@ -247,9 +246,10 @@ export default function Dashboard() {
   const filteredList = getFilteredAdminEmployees();
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex">
+    <div className="h-screen overflow-hidden bg-slate-50 text-slate-900 flex">
+      {/* Lock outer layout to viewport height so sidebar never scrolls */}
       {/* Sidebar */}
-      <aside className="w-64 bg-slate-950 text-slate-200 flex-col justify-between hidden md:flex border-r border-slate-800/80">
+      <aside className="w-64 h-full shrink-0 bg-slate-950 text-slate-200 flex-col justify-between hidden md:flex border-r border-slate-800/80 overflow-y-auto">
         <div>
           <div className="h-16 px-5 flex items-center gap-3 border-b border-slate-800/80">
             <div className="w-9 h-9 bg-gradient-to-br from-indigo-500 to-violet-600 rounded-xl flex items-center justify-center text-white shadow-md shadow-indigo-900/40">
@@ -370,7 +370,7 @@ export default function Dashboard() {
       )}
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 h-full overflow-y-auto flex flex-col min-w-0">
         <header className="h-16 bg-white/90 backdrop-blur border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
